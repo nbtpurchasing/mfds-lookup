@@ -33,6 +33,11 @@ jobs:
         with:
           ref: data
           path: datab
+      # 법제처 자료: 등록된 PC에서 받아 'law' 가지로 넘긴 것
+      - uses: actions/checkout@v4
+        with:
+          ref: law
+          path: lawb
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -43,6 +48,10 @@ jobs:
         run: |
           $E = "repo/engine"
           node repo/tools/data_io.js unpack datab $E
+          if (-not (Test-Path "lawb/원본자료/관련고시") -or -not (Test-Path "lawb/데이터/공전원문")) { throw "law 가지에 자료가 없음" }
+          Remove-Item "$E/원본자료/관련고시", "$E/데이터/공전원문" -Recurse -Force -ErrorAction SilentlyContinue
+          Copy-Item "lawb/원본자료/*" "$E/원본자료" -Recurse -Force
+          Copy-Item "lawb/데이터/*" "$E/데이터" -Recurse -Force
           @{ foodsafetykorea = $env:FS_KEY; data_go_kr = $env:DG_KEY } | ConvertTo-Json | Out-File "$E/엔진/api_keys.json" -Encoding utf8NoBOM
           New-Item -ItemType Directory -Force "$E/out/자료/검색데이터" | Out-Null
           Copy-Item repo/app/app.js "$E/out/원료 통합조회.html"
