@@ -59,11 +59,23 @@ jobs:
             @("국내식품 품목제조 변경분", "fetch_domestic_food.js", "--daily")
           )
           if ((Get-Date).ToUniversalTime().AddHours(9).DayOfWeek -eq "Monday") { $steps += ,@("건기식 기준규격·인정현황 등", "fetch_foodsafety.js") }
-          foreach ($s in $steps) {
+          function Run-Step($s) {
             Write-Host "::group::$($s[0])"
-            node @($s[1..($s.Length-1)])
-            if ($LASTEXITCODE -ne 0) { $fail++; Write-Host "::warning::$($s[0]) 실패 — 이전 자료 유지" }
+            $script:tail = @()
+            node @($s[1..($s.Length-1)]) 2>&1 | ForEach-Object { $l = "$_"; Write-Host $l; $script:tail = @($script:tail + $l) | Select-Object -Last 3 }
+            $ok = $LASTEXITCODE -eq 0
             Write-Host "::endgroup::"
+            return $ok
+          }
+          $again = @()
+          foreach ($s in $steps) { if (-not (Run-Step $s)) { $again += ,$s } }
+          if ($again.Count) { Start-Sleep 300 }
+          foreach ($s in $again) {
+            if (-not (Run-Step $s)) {
+              $fail++
+              $why = ($script:tail -join " / ") -replace "serviceKey=[^&\s]+", "serviceKey=***" -replace "/api/[^/\s]+/", "/api/***/"
+              Write-Host "::warning::$($s[0]) 두 번 실패, 이전 자료 유지: $why"
+            }
           }
           "실패 단계 $fail 개"
       - name: build data
