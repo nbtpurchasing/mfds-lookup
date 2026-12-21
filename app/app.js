@@ -1,0 +1,1960 @@
+"use strict";
+const DBU = n => (window.DB_BASE || "자료/검색데이터/") + n + (window.WEBVER ? "?v=" + window.WEBVER : "");
+const TT = (k, d) => (window.TEAMTXT && window.TEAMTXT[k] != null) ? window.TEAMTXT[k] : d;
+if (window.IMP && window.IMP_OURS) { const O = window.IMP_OURS, M = new Map(O.hits); window.IMP.ours = O.ours; window.IMP.oursAsOf = O.oursAsOf; window.IMP.mats = O.mats; for (const r of window.IMP.rows) r[6] = M.get(r.slice(0, 6).join("|")) || []; }
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fmtDate = d => d && /^\d{8}$/.test(d) ? `${d.slice(0, 4)}.${+d.slice(4, 6)}.${+d.slice(6)}.` : d || "";
+const dash = s => (s && s !== "-" ? s : "");
+const vcode = c => /^DB\d+$/.test(String(c)) ? "" : ` (${c})`;  
+const ic = n => `<i class="ti ti-${n}" aria-hidden="true"></i>`;
+const localYMD = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const deb = (fn, ms = 220) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+const I = window.INFO, MAT = window.MAT, GJ = window.GJ || [], P = window.PEST, INDIV = window.INDIV || [], ADD = window.ADD || { items: [] };
+const GJNO = I ? `제${I.gongjeon.no}호` : "";
+
+
+const LETTER = { "에이": "a", "비": "b", "씨": "c", "디": "d", "이": "e", "케이": "k" };
+
+const INI = { 15: 0, 16: 3, 17: 7, 14: 12 }, MED = { 1: 5, 3: 7 };
+const soften = s => s.replace(/[가-힣]/g, ch => { const c = ch.charCodeAt(0) - 0xAC00; let i = Math.floor(c / 588), m = Math.floor((c % 588) / 28); if (INI[i] != null) i = INI[i]; if (MED[m] != null) m = MED[m]; return String.fromCharCode(0xAC00 + i * 588 + m * 28 + c % 28); });
+const norm = s => soften(String(s ?? "").toLowerCase().replace(/비타민\s*(에이|케이|비|씨|디|이)(?![가-힣])/g, (_, l) => "비타민" + LETTER[l]).replace(/[\s·･ㆍ\-()[\],.'’`"「」『』*®™]/g, ""));
+const DISP = new Map(); 
+const SYN = [
+  ["아쉬아간다", "아슈와간다", "아시와간다", "아쉬와간다", "아슈아간다", "ashwagandha", "withania"], ["밀크씨슬", "밀크티슬", "밀크시슬", "카르두스마리아누스", "milkthistle"],
+  ["epa및dha함유유지", "오메가3", "오메가쓰리", "omega3", "어유", "피쉬오일", "fishoil"], ["프로바이오틱스", "유산균", "probiotics", "락토바실러스", "비피더스"],
+  ["비타민c", "아스코르브산", "ascorbicacid", "vitaminc"], ["비타민a", "레티놀", "retinol", "vitamina"], ["비타민d", "콜레칼시페롤", "cholecalciferol", "vitamind", "vitamind3"], ["비타민e", "토코페롤", "tocopherol", "vitamine", "토코페릴", "tocopheryl"],
+  ["비타민k", "필로퀴논"], ["비타민b1", "티아민", "thiamine"], ["비타민b2", "리보플라빈", "riboflavin"], ["비타민b6", "피리독신"], ["비타민b12", "코발라민", "cobalamin"],
+  ["나이아신", "니아신", "니코틴산", "niacin"], ["엽산", "folicacid", "folate"], ["셀레늄", "셀렌", "selenium"], ["가르시니아캄보지아", "가르시니아", "hca", "garcinia"],
+  ["코엔자임q10", "coq10", "코큐텐", "유비퀴논", "ubiquinone"], ["디메틸설폰", "msm", "엠에스엠"], ["쏘팔메토", "sawpalmetto"], ["강황", "울금", "turmeric"],
+  ["녹차추출물", "greentea"], ["루테인", "lutein"], ["홍국", "monascus"], ["글루코사민", "glucosamine"], ["콘드로이친", "chondroitin"],
+  ["히알루론산", "hyaluronicacid", "히알루론산나트륨", "sodiumhyaluronate", "hyaluronate"], ["대두이소플라본", "이소플라본", "isoflavone"], ["감마리놀렌산", "gla"], ["인삼", "panaxginseng", "ginseng"],
+  ["알로에겔", "알로에", "aloe"], ["프로폴리스", "propolis"], ["스피루리나", "spirulina"], ["클로렐라", "chlorella"], ["스테아린산마그네슘", "magnesiumstearate"],
+  ["이산화규소", "silicondioxide", "실리카"], ["결정셀룰로스", "microcrystallinecellulose", "mcc"], ["콜라겐", "collagen"], ["크릴오일", "krilloil"], ["보스웰리아", "boswellia"],
+  ["소나무껍질", "해송껍질", "프랑스해안송", "피크노제놀", "pinebark", "pycnogenol", "frenchmaritimepine", "pinuspinaster"], ["포도씨", "포도씨추출물", "grapeseed"], ["크랜베리", "cranberry"], ["빌베리", "bilberry"],
+  ["엘더베리", "elderberry"], ["석류", "pomegranate"], ["아세로라", "acerola"], ["마카", "maca"], ["노니", "noni"], ["모링가", "moringa"], ["강황", "turmeric"], ["생강", "ginger"],
+  ["마늘", "garlic"], ["양파", "onion"], ["계피", "시나몬", "cinnamon"], ["카카오", "코코아", "cocoa", "cacao"], ["커피", "생두", "coffee", "greencoffee"], ["녹차", "greentea"], ["홍차", "blacktea"],
+  ["차가버섯", "chaga"], ["영지", "영지버섯", "reishi", "ganoderma"], ["노루궁뎅이", "노루궁뎅이버섯", "lionsmane", "hericium"], ["동충하초", "cordyceps"], ["표고", "표고버섯", "shiitake"], ["잎새버섯", "maitake"],
+  ["구름버섯", "운지", "turkeytail", "coriolus"], ["흰목이", "흰목이버섯", "tremella"], ["새송이", "새송이버섯", "kingtrumpet", "kingoyster"], ["쇠뜨기", "horsetail", "equisetum"], ["호로파", "fenugreek"],
+  ["비트", "beetroot", "beet"], ["브로콜리", "broccoli"], ["케일", "kale"], ["시금치", "spinach"], ["당근", "carrot"], ["토마토", "tomato"], ["블루베리", "blueberry"],
+  ["아로니아", "aronia", "chokeberry"], ["마키베리", "maqui"], ["아사이", "acai"], ["구기자", "goji", "wolfberry"], ["대추", "jujube"], ["레몬", "lemon"], ["오렌지", "orange"], ["자몽", "grapefruit"],
+  ["사과", "apple"], ["배", "pear"], ["복숭아", "peach"], ["망고", "mango"], ["파인애플", "pineapple"], ["바나나", "banana"], ["코코넛", "coconut"], ["호박", "pumpkin"], ["치커리", "chicory"],
+  ["귀리", "oat"], ["보리", "barley"], ["현미", "brownrice"], ["쌀", "rice"], ["대두", "콩", "soybean", "soy"], ["완두", "pea"], ["아마씨", "flaxseed", "linseed"], ["치아씨", "chiaseed"], ["햄프씨드", "hempseed"],
+  ["달맞이꽃", "eveningprimrose"], ["보리지", "borage"], ["호두", "walnut"], ["아몬드", "almond"], ["올리브", "olive"], ["해바라기", "sunflower"], ["MCT", "중쇄지방산", "mct"],
+  ["N-아세틸글루코사민", "nacetylglucosamine", "nag"], ["엠에스엠", "msm"], ["타트체리", "tartcherry"], ["체리", "cherry"], ["딸기", "strawberry"], ["라즈베리", "raspberry"], ["감초", "licorice"],
+  ["은행잎", "ginkgo"], ["에키네시아", "echinacea"], ["발레리안", "valerian"], ["카모마일", "chamomile"], ["페퍼민트", "peppermint"], ["로즈마리", "rosemary"], ["바질", "basil"], ["오레가노", "oregano"],
+  ["흑후추", "blackpepper"], ["양배추", "cabbage"], ["아티초크", "artichoke"], ["민들레", "dandelion"], ["우엉", "burdock"], ["연근", "lotusroot"], ["알팔파", "alfalfa"], ["보리새싹", "barleygrass"], ["밀싹", "wheatgrass"], ["콜린", "choline", "콜린타르타르산염", "cholinebitartrate"], ["암라", "인도구스베리", "amla", "emblica"], ["굴", "oyster"], ["알파리포산", "alphalipoicacid", "lipoicacid"], ["2-푸코실락토스", "2fl", "2-fl", "fucosyllactose"], ["유청단백", "유청", "whey", "wpc", "wpi"], ["우유", "milk"], ["밀배아", "밀배유", "wheatgerm"], ["피조아", "페이조아", "feijoa"], ["라임", "lime"], ["유칼립투스", "eucalyptus"], ["마그네슘", "magnesium"], ["칼슘", "calcium"], ["아연", "zinc"], ["철", "iron"], ["고추", "캡사이신", "capsicum", "capsiate"]
+].map(g => [...new Set(g.map(x => { const n = norm(x); if (!DISP.has(n)) DISP.set(n, x); return n; }))]);
+
+let ALIAS = null;
+function aliasMap() {
+  if (ALIAS) return ALIAS;
+  ALIAS = new Map();
+  for (const r of M) {
+    
+    if (/혼합|복합|mixture|complex|blend|\(제\s?\d{4}-\d+호\)/i.test(r.name + " " + dash(r.latin))) continue;
+    const g = [...new Set([r.name, ...String(dash(r.aliases)).split(/[,/;]|\s또는\s/), String(dash(r.latin)).split(/\s(?:var|ssp|subsp)\./)[0]].map(x => { x = String(x).trim(); const n = norm(x); if (n.length >= 2 && !DISP.has(n)) DISP.set(n, x); return n; }).filter(t => t.length >= 2))];
+    if (g.length < 2 || g.length > 10) continue;
+    for (const t of g) { if (!ALIAS.has(t)) ALIAS.set(t, new Set()); g.forEach(x => ALIAS.get(t).add(x)); }
+  }
+  return ALIAS;
+}
+const EN_PART = { bark: "껍질", leaf: "잎", leaves: "잎", root: "뿌리", seed: "씨", seeds: "씨", fruit: "열매", flower: "꽃", peel: "껍질", rind: "껍질", stem: "줄기", rhizome: "뿌리줄기", berry: "열매", kernel: "씨" };
+function enPart(q) {
+  const w = String(q).toLowerCase().replace(/[^a-z\s]/g, " ").split(/\s+/).filter(Boolean); if (w.length < 2 || !EN_PART[w[w.length - 1]]) return [];
+  const plant = w.slice(0, -1).join(" "), part = EN_PART[w[w.length - 1]], re = new RegExp("(^|[^a-z])" + plant.replace(/\s+/g, "\\s+") + "([^a-z]|$)", "i"), out = [];
+  for (const r of M) if (re.test(String(dash(r.aliases))) && String(r.part || "").includes(part)) out.push(String(r.name).replace(/\([^)]*\)/g, "").trim());
+  return out.length <= 12 ? out : [];
+}
+
+const PROC_RE = /(추출분말|추출물|추출액|추출|농축분말|농축액|농축물|농축|분말|파우더|가루|엑기스|엑스|오일|즙|가수분해물|발효물|건조물|동결건조|분획물)+$/;
+const PART_RE = /(껍질|껍데기|과피|잎|뿌리|줄기|열매|씨앗|종자|씨|꽃|순|자실체|균사체|박)$/;
+const stemOf = s => { let t = String(s || "").trim(); if (!/[가-힣]/.test(t)) t = cleanName(t); const k = t.replace(PROC_RE, ""); return k.length >= 1 ? k : t; };
+const upperOf = s => { const k = stemOf(s), u = k.replace(PART_RE, ""); return u.length >= 2 ? u : k; };
+let TYPO = null;
+
+const jamo = c => { const x = c.charCodeAt(0) - 0xAC00; return x >= 0 && x < 11172 ? [Math.floor(x / 588), Math.floor(x % 588 / 28), x % 28] : null; };
+const typoOk = (a, b) => { if (a.length !== b.length) return Math.min(a.length, b.length) >= 4; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) { const p = jamo(a[i]), q = jamo(b[i]); if (!p || !q) return false; return (p[0] !== q[0]) + (p[1] !== q[1]) + (p[2] !== q[2]) <= 1; } return true; };
+function typoNames() { if (TYPO) return TYPO; const s = new Set(); M.forEach(r => { [r.name, ...String(dash(r.aliases)).split(/[,/;]/)].forEach(x => { const k = norm(String(x).replace(/\([^)]*\)/g, "")); if (k.length >= 3 && /[가-힣]/.test(k)) s.add(k); }); }); ITEMS.forEach(x => { const k = norm(x.name); if (k.length >= 3) s.add(k); }); SYN.forEach(g => g.forEach(t => { if (t.length >= 3 && /[가-힣]/.test(t)) s.add(t); })); TYPO = [...s]; return TYPO; }
+
+const EN2KO = { "red ginseng": "홍삼", "korean red ginseng": "홍삼", ginseng: "인삼", "korean ginseng": "인삼", "black garlic": "흑마늘", garlic: "마늘", ginger: "생강", turmeric: "강황", "green tea": "녹차", aloe: "알로에", "aloe vera": "알로에", collagen: "콜라겐", theanine: "테아닌", cranberry: "크랜베리", blueberry: "블루베리", elderberry: "엘더베리", pomegranate: "석류", grape: "포도", "grape seed": "포도씨", apple: "사과", lemon: "레몬", spirulina: "스피루리나", chlorella: "클로렐라", lutein: "루테인", "black soybean": "검정콩", soybean: "대두", oat: "귀리", "pumpkin seed": "호박씨", pumpkin: "호박", mulberry: "뽕나무", "mulberry leaf": "뽕잎", cinnamon: "계피", licorice: "감초", "rose hip": "로즈힙", rosehip: "로즈힙", "sea buckthorn": "비타민나무", saffron: "사프란", "goji berry": "구기자", goji: "구기자", "jujube": "대추", "schisandra": "오미자", "omija": "오미자", "chaga": "차가버섯", "reishi": "영지버섯", "shiitake": "표고버섯" };
+const ENSFX = [["concentrate powder", "농축분말"], ["extract powder", "추출분말"], ["juice powder", "즙분말"], ["extract", "추출물"], ["powder", "분말"], ["concentrate", "농축액"], ["juice", "즙"], ["oil", "오일"], ["pe", "추출물"]];
+const RAWFIX = Object.fromEntries(Object.entries({"오렌지":"당귤나무","스위트오렌지":"당귤나무","대두단백":"대두","l-테아닌":"테아닌","홍화씨유":"잇꽃","아가베":"용설란","키위":"다래나무","마리골드꽃":"천수국","용과":"피타야","유향":"보스웰리아","밀배아":"밀","타우마틴":"토마틴","몰다비안밤":"Moldavian","달팽이":"식용달팽이","샤타바리":"Shatavari","전동싸리":"옐로우 스위트클로버","피브로인":"식용누에","한천":"우뭇가사리","마리골드꽃추출물":"천수국","감잎":"감나무","메나퀴논-7":"비타민K2","대두레시틴":"레시틴","곤약감자추출물":"곤약","보라지유":"보리지","베타카로틴":"β-카로틴","자라":"식용자라","깔라만시":"필리핀 레몬","크로스포비돈":"폴리비닐피로리돈","락툴로오스":"락툴로즈","브로멜라인":"프로테아제","밀식이섬유":"밀","크로스카멜로스나트륨":"가교카복시메틸셀룰로스나트륨","글루코아밀라제":"글루코아밀라아제","퀘르세틴":"케르세틴","세인트존스워트":"서양고추나물","바실러스서브틸리스":"Bacillus","벌꿀":"꿀","귀리식이섬유":"귀리","당밀":"사탕수수","홍차":"차나무","연잎":"연꽃","팜유":"팜","카놀라유":"유채","메이플시럽":"설탕단풍","진피":"귤나무","d-리보스":"D-리보오스","글루코사민염산염":"글루코사민","참다래":"다래나무","골드키위":"다래나무"}).map(([k, v]) => [norm(k), v]));
+function expand(q) {
+  if (q && !/[가-힣]/.test(q) && !expand._in) { const s = String(q).toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim(); let stem = s, ko = "";
+    for (const [e, k] of ENSFX) if (stem.endsWith(" " + e)) { stem = stem.slice(0, -e.length - 1).trim(); ko = k; break; }
+    let kr = EN2KO[stem] || ""; expand._in = true;
+    try { if (!kr) { const h = expand(stem).find(t => /[가-힣]/.test(t)); if (h && ko) kr = DISP.get(h) || h; }
+      if (kr) { const a = expand(kr + ko), b = expand(q); return [...new Set([...a, ...b])]; } } finally { expand._in = false; } }
+  const n = norm(q), st = norm(stemOf(q)), sfx = n.length > st.length && n.startsWith(st) ? n.slice(st.length) : "", o = new Set([n]);
+  { const fx = RAWFIX[st] || RAWFIX[n]; if (fx) expand(fx).forEach(t => o.add(t)); } 
+  const heads = new Set([st]);
+  
+  const T = typoNames(); if (/[가-힣]/.test(st) && st.length >= 3 && !T.includes(st)) { let c = 0; for (const k of T) if (Math.abs(k.length - st.length) <= 1 && editDist(st, k, 1) <= 1 && typoOk(st, k)) { heads.add(k); if (++c >= 3) break; } }
+  
+  for (const g of SYN) if (g.some(t => heads.has(t))) g.forEach(t => heads.add(t));
+  
+  for (const t of [...heads]) { const a = aliasMap().get(t); if (a && a.size <= 12) a.forEach(x => heads.add(x)); }
+  
+  for (const t of heads) { if (!t) continue; if (!/[가-힣]/.test(t)) o.add(t); else if (t.length >= 3 || !sfx) o.add(t); else { o.add(t + sfx); if (t.length === 1) STRICTT.add(t + sfx); } }
+  return [...o].filter(Boolean);
+}
+
+const FOLLOW1 = ["추출", "농축", "분말", "소스", "엑기스", "엑스", "즙", "액", "가루", "오일", "젓", "살", "조림", "튀김", "구이", "통조림"].map(x => norm(x));
+
+const STRICTT = new Set();
+const strictHit = (h, t) => { for (let i = h.indexOf(t); i >= 0; i = h.indexOf(t, i + 1)) { let j = i; while (j > 0 && /[가-힣]/.test(h[j - 1])) j--; let p = h.slice(j, i), g = 0; while (p && g++ < 6) { const m = p.match(MODPRE); if (!m || !m[0]) break; p = p.slice(m[0].length); } if (!p) return true; } return false; };
+const hitT = (h, t) => { if (STRICTT.has(t)) return strictHit(h, t); if (t.length > 1 || !/[가-힣]/.test(t)) return h.includes(t); if (h === t) return true; return FOLLOW1.some(f => h.includes(t + f)); };
+const hitAny = (h, qs) => qs.some(t => hitT(h, t));
+function editDist(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) { const cur = [i]; let best = i; for (let j = 1; j <= b.length; j++) { cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); if (cur[j] < best) best = cur[j]; } if (best > max) return max + 1; prev = cur; }
+  return prev[b.length];
+}
+
+function suggest(q, names) { const nq = norm(q), max = nq.length <= 3 ? 1 : 2, seen = new Map(); for (const nm of names) { const n = norm(nm); if (n.length < 2) continue; const d = editDist(nq, n, max); if (d <= max && (!seen.has(nm) || seen.get(nm) > d)) seen.set(nm, d); } return [...seen].sort((a, b) => a[1] - b[1]).slice(0, 10).map(x => x[0]); }
+const matchQ = (qs, text) => { const n = norm(text); return qs.some(t => n.includes(t)); };
+
+const matchW = (qs, text) => { const toks = String(text || "").split(/[|,;/()（）]/).map(norm).filter(Boolean), n = toks.join("|"); return qs.some(t => /[가-힣]/.test(t) ? toks.some(k => k === t || k.startsWith(t)) : (t.length >= 3 && n.includes(t))); };
+const terms = q => String(q || "").trim().split(/\s+/).filter(Boolean);
+function hl(text, q) { const h = esc(text), ts = terms(q).map(t => esc(t).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")); return ts.length ? h.replace(new RegExp(`(${ts.join("|")})`, "gi"), "<mark>$1</mark>") : h; }
+const synLine = (q, qs) => { const ws = [...new Set(qs.filter(t => t !== norm(q)).map(t => DISP.get(t) || t))].slice(0, 10); return ws.length ? `<div class="syn">유사어도 함께 찾았어요 ${ws.map(t => `<span>${esc(t)}</span>`).join("")}</div>` : ""; };
+const emptyBox = (title, sub, sugg) => `<div class="empty">${ic("search-off")}<b>${title}</b>${sub}${sugg && sugg.length ? `<div class="sugg">${sugg.map(s => `<button data-sugg="${esc(s)}">${esc(s)}</button>`).join("")}</div>` : ""}</div>`;
+
+
+let TESTIX = null; const xrefs = s => { if (!TESTIX) { TESTIX = new Map(); GJ.forEach((d, i) => { if (d.g === "시험법" && d.c) TESTIX.set(d.c, i); }); }
+  return s.replace(/(제\s?4\.\s?)(\d+-\d+)/g, (m, a, c) => TESTIX.has(c) ? `<a class="xref" data-go="test" data-sub="${TESTIX.get(c)}">${m}</a>` : m)
+          .replace(/\[별표\s?(\d+)\]/g, (m, k) => `<a class="xref" data-go="law" data-sub="annex:${k}">${m}</a>`); }; 
+function lawHtml(lines, q, startNo) {
+  let out = "", rows = [];
+  const flush = () => { if (rows.length) { out += `<div class="ltw"><table${rows[0] && rows[0].length > 6 ? " class=\"wide\"" : ""}>` + rows.map((r, ri) => "<tr>" + r.map(c => c.startsWith("\u0001") ? `<td class="same">${hl(c.slice(1), q)}</td>` : `<td>${hl(c, q)}</td>`).join("") + "</tr>").join("") + "</table></div>"; rows = []; } };
+  lines.forEach((l, i) => {
+    const t = l.trim(), ln = startNo != null ? `<span class="ln">${startNo + i}</span>` : "";
+    if (t.startsWith("|")) { let c = t.replace(/^\|/, "").replace(/\|$/, "").split("|").map(c => c.trim()); const H = rows[0] ? rows[0].length : 0, pv = rows[rows.length - 1];
+      if (H && c.length >= 2 && c.length < H && pv) { const k = H - 1 - c.length; c = [c[0], ...pv.slice(1, 1 + Math.max(0, k)).map(x => x.startsWith("\u0001") ? x : "\u0001" + x), ...c.slice(1)]; while (c.length < H) c.push(""); }  
+      { const sq = (c[0] || "").split(/\s+/); const N = sq.length; if (N >= 5 && sq.every((x, i) => x === String(i + 1))) { const parts = c.slice(1).map(x => x.split(/\s+/).filter(Boolean)); for (let i = 0; i < N; i++) rows.push([String(i + 1), ...parts.map(p => { const k = Math.round(p.length / N) || 1; return p.slice(i * k, i * k + k).join(" "); })]); return; } }
+      rows.push(c); return; }
+    flush(); if (!t) return;
+    const body = xrefs(hl(t, q)).replace(/\[수식:\s*([^\]]+)\]/g, (_, e) => `<span class="eq">${e.replace(/\brm\b|`/g, "").replace(/\s+over\s+/g, " ÷ ").replace(/TIMES/g, "×").trim()}</span>`);
+    if (/^\d+\.\d+\.\d+/.test(t)) out += `<p class="l1">${ln}${body}</p>`;
+    else if (/^\d+\.\d+\s+\S/.test(t) && t.length < 60) out += `<h4>${ln}${body}</h4>`;
+    else if ((/^제\s?\d+\.\s/.test(t) || /^\d+\.\s*\S/.test(t) || /^\d+-\d+\s+\S/.test(t)) && t.length < 60) out += `<h3>${ln}${body}</h3>`;
+    else if (/^\d+\)\s*\S/.test(t) && t.length < 50) out += `<h4>${ln}${body}</h4>`;
+    else if (/^\(\d+\)/.test(t)) out += `<p class="l1">${ln}${body}</p>`;
+    else if (/^\([가-하]\)/.test(t)) out += `<p class="l2">${ln}${body}</p>`;
+    else if (/^[①-⑳]|^[a-z]\)|^[㉮-㉻]/.test(t)) out += `<p class="l3">${ln}${body}</p>`;
+    else out += `<p>${ln}${body}</p>`;
+  });
+  flush(); return out;
+}
+const blocksOf = text => { const out = []; let cur = { t: "", ls: [] }; for (const l of text.split("\n")) { const m = l.trim().match(/^(\d)\)\s*(제조기준|규격|최종제품의 요건|제품의 요건|시험법)\s*$/); if (m) { if (cur.t || cur.ls.join("").trim()) out.push(cur); cur = { t: m[2], ls: [] }; } else cur.ls.push(l); } out.push(cur); return out.filter(b => b.t || b.ls.join("").trim()); };
+
+
+const M = MAT.rows.map(r => Object.fromEntries(MAT.cols.map((c, i) => [c, r[i]])));
+const PEST = P ? P.rows.map(r => ({ food: P.foods[r[1]], ko: P.pests[r[0]][0], en: P.pests[r[0]][1], v: r[2] })) : [];
+const REV = (() => { const d = GJ.find(x => x.t === "개정연혁및부칙"); return d ? d.x.split("\n").map(l => l.trim().match(/^\|\s*(\d+)\s*\|\s*(.+?)\s*\|\s*(.+?)\s*\|$/)).filter(Boolean).map(m => ({ n: +m[1], no: m[2].replace(/^○\s*/, ""), body: m[3] })).sort((a, b) => b.n - a.n) : []; })();
+const TODAY = localYMD().replace(/-/g, "");
+const futureDates = s => [...s.matchAll(/(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일부터 시행/g)].map(m => ({ txt: m[0], ymd: m[1] + m[2].padStart(2, "0") + m[3].padStart(2, "0") })).filter(x => x.ymd > TODAY);
+function pick(lines, re) { const i = lines.findIndex(l => re.test(l.trim())); if (i < 0) return ""; const head = lines[i].trim().replace(re, "").replace(/^\s*[:：]\s*/, "").trim(), sub = []; for (let j = i + 1; j < lines.length; j++) { const t = lines[j].trim(); if (/^\([가-하]\)/.test(t) || /^[①-⑳]/.test(t)) sub.push(t); else if (/^[:：]/.test(t)) { if (sub.length) sub[sub.length - 1] += " " + t; else sub.push(t); }   else if (/^(\(\d+\)|\d+\))\s/.test(t) || /^\d+\)\S/.test(t) || /^\(\d+\)/.test(t)) break; else if (t && sub.length) sub[sub.length - 1] += " " + t; else if (t && !head) sub.push(t); else if (t) break; } return [head, ...sub].filter(Boolean).join("\n"); }
+function rawSpec(lines) { const s = lines.findIndex(l => /^\d\)\s*규격\s*$/.test(l.trim())), e = lines.findIndex((l, k) => k > s && /^\d\)\s*\S/.test(l.trim())); if (s < 0) return { raw: "", fin: "" }; const raw = [], fin = []; let item = ""; for (const t of lines.slice(s + 1, e < 0 ? undefined : e).map(x => x.trim())) { const m = t.match(/^\(\d+\)\s*(.+?)(?:\s*[:：].*)?$/); if (m) item = m[1].replace(/\s*[:：].*$/, ""); const r = t.match(/^\([가-하]\)\s*원료성\s*제품\s*[:：]\s*(.+)$/), f = t.match(/^\([가-하]\)\s*최종\s*제품\s*[:：]\s*(.+)$/); if (r) raw.push(`${item} — ${r[1]}`); if (f) fin.push(`${item} — ${f[1]}`); } return { raw: raw.join("\n"), fin: fin.join("\n") }; }
+const ITEMS = GJ.map((d, i) => {
+  if (!d.g.startsWith("개별기준") || !/^\d-\d+$/.test(d.c) || /삭제/.test(d.t)) return null;
+  const L = d.x.split("\n"), sp = rawSpec(L);
+  const delay = REV.map(r => { const bu = r.body.split(/부\s*칙/).slice(1).join(" "), fd = futureDates(bu); return fd.length && new RegExp(`(^|[^\\d-])${d.c.replace("-", "\\-")}(?![\\d-])`).test(bu) ? { no: r.no, when: fd[0].txt } : null; }).filter(Boolean)[0] || null;
+  return { i, code: d.c, name: d.t.replace(/_/g, "/"), kind: d.c.startsWith("1-") ? "영양성분" : "기능성 원료",
+    rawm: pick(L, /^\(\d+\)\s*원재료/) || pick(L, /^\(\d+\)\s*원료\s*$/), content: pick(L, /^\(\d+\)\s*기능성분\(또는 지표성분\)의\s*함량/), func: pick(L, /^\(\d+\)\s*기능성\s*내용/),
+    intake: pick(L, /^\(\d+\)\s*일일\s*섭취량/), caution: pick(L, /^\(\d+\)\s*섭취\s*시\s*주의사항/), spraw: sp.raw, spfin: sp.fin, delay };
+}).filter(Boolean);
+const one = s => String(s || "").replace(/\n/g, " · ").replace(/\([가-하]\)\s*/g, "");
+const specKey = name => Object.keys(MAT.specs).filter(k => !/\(제\s?\d{4}/.test(k)).find(k => norm(k) === norm(name));
+
+
+const MODS0 = [
+  { id: "mat", c: "blue", icon: "search", name: "원료 등재 확인", desc: "국내 사용가부·등재 목록", long: "식품공전 [별표 1~3], 건기식 고시형·개별인정·[별표 5] 제조 사용 불가, 식품첨가물 등재 여부와 근거 목록" },
+  { id: "spec", c: "green", icon: "file-certificate", name: "원료 기준/규격", desc: "고시형 함량·규격·섭취량", long: "건기식 공전 제3. 개별 기준 및 규격 — 원료성 제품·최종제품 규격, 일일섭취량, 기능성, 섭취 시 주의사항" },
+  { id: "pest", c: "orange", icon: "plant-2", name: "잔류물질 기준", desc: "농약 잔류허용기준", long: "식품공전 [별표 4] 농약 잔류허용기준과 기준 미설정 시 적용 원칙" },
+  { id: "add", c: "violet", icon: "flask", name: "첨가물 사용기준", desc: "첨가물 성분규격·사용기준", long: "식품첨가물공전 품목별 사용기준·주용도, 천연향료 기원물질" },
+  { id: "po", c: "teal", icon: "clipboard-list", name: "발주 원료", desc: "내 PO 원료의 공전 판정", long: TT("po_long", "SAP 구매오더 — 내가 발주 중이거나 발주했던 원료와 그 원료의 공전 기준·잔류·회수/부적합") },
+  { id: "prod", c: "rose", icon: "package", name: "제품 사례", desc: "품목제조신고·보고", long: "건강기능식품 품목제조신고 제품(제품명·업체명으로 찾기, 원재료·기능성·기준규격 사례)과 회수·판매중지·검사 부적합" },
+  { id: "dom", c: "orange", icon: "building-store", name: "국내식품 검색", desc: "원재료명·업체명으로 찾기", long: "식품안전나라 국내식품 검색과 같은 결과 — 원재료명으로 그 원료를 만드는 국내 업체를, 업체명(또는 SAP 공급업체 번호)으로 그 업체 제품을 찾아요" },
+  { id: "imp", c: "sky", icon: "truck-delivery", name: "수입 정보", desc: "수입 실적·국가별 수입허용", long: "수입 실적은 수입식품정보마루 수입식품조회와 같은 자료(제품명·수입업체·제조업소로 찾기), 국가별 수입허용·검사생략은 나라별로 들여올 수 있는 품목과 정밀검사 생략 여부예요." },
+  { id: "test", parent: "law", c: "teal", icon: "microscope", name: "시험법", desc: "시험 절차와 계산식", long: "건기식 공전 제4. 시험법 — 붕해·성분별 시험법과 계산식" },
+  { id: "rev", parent: "law", c: "amber", icon: "calendar-event", name: "시행 예정 개정", desc: "개정 전후 규격 비교", long: "고시는 됐고 아직 시행 전인 원료 규격 — 지금과 바뀔 내용, 우리 자재 표시" },
+  { id: "law", c: "indigo", icon: "book", name: "원문", desc: "공전·고시 원문 검색", long: "공전 본문 목차, 별표, 개정·시행일, 식품공전·첨가물공전·표시기준 등 관련 고시 검색" }
+];
+const MODS = MODS0.filter(m => m.id !== "po" || window.PODATA);
+
+const NAVG = [["원료·제품 조회", ["po", "dom", "imp", "prod"]], ["공전·고시 기준", ["mat", "spec", "pest", "add", "law"]]];
+const navBtn = m => `<button data-go="${m.id}" data-c="${m.c}"><span class="ic">${ic(m.icon)}</span><span class="t">${m.name}</span><span class="d">${m.desc}</span></button>`;
+$("#mods").innerHTML = `<button data-go="home"><span class="ic">${ic("layout-dashboard")}</span><span class="t">홈</span><span class="d">통합 검색·오늘 알림</span></button>` + NAVG.map(([g, ids]) => `<div class="navg">${g}</div>` + ids.map(id => MODS.find(m => m.id === id && !m.parent)).filter(Boolean).map(navBtn).join("")).join("") + MODS.filter(m => !m.parent && !NAVG.some(g => g[1].includes(m.id))).map(navBtn).join("");
+if (I) $("#ver").innerHTML = `<b>●</b> 「건강기능식품의 기준 및 규격」<br>${GJNO} · 시행 ${fmtDate(I.gongjeon.eff)}<br>매주 월요일 자동 갱신 · API ${I.apiFetched}`;
+let route = { m: "home", q: "", sub: "" };
+function go(m, q = "", sub = "") {
+  if (m === "rev") { m = "law"; sub = "rev"; } 
+  route = { m, q, sub };
+  store.set("pg_route", JSON.stringify(route));
+  try { const hs = "#" + [m, q, sub].map(s => encodeURIComponent(s || "")).join("/").replace(/\/+$/, ""); if (location.hash && location.hash !== hs && !go.fromHist) { try { const vs = { sc: {}, sel: {}, val: {} }; $$("#view [id]").forEach(el => { if (el.scrollTop > 0) vs.sc[el.id] = el.scrollTop; if (el.dataset.sel) vs.sel[el.id] = el.dataset.sel; if (/^(INPUT|SELECT)$/.test(el.tagName) && el.type !== "checkbox") vs.val[el.id] = el.value; else if (el.type === "checkbox") vs.val[el.id] = el.checked; }); history.replaceState(Object.assign({}, history.state, { y: window.scrollY, vs }), "", location.hash); } catch (e) {} history.pushState({ y: 0, d: (go.depth || 0) + 1 }, "", hs); go.depth = (go.depth || 0) + 1; } else history.replaceState(history.state, "", hs); } catch (e) {}
+  go.fromHist = false; { const bb = $("#bkbtn"); if (bb) bb.hidden = !(go.depth > 0); }
+  const mod0 = MODS.find(x => x.id === m), mod = mod0 && mod0.parent ? MODS.find(x => x.id === mod0.parent) : mod0, v = $("#view");
+  $$("#mods button").forEach(b => b.setAttribute("aria-current", b.dataset.go === (mod ? mod.id : m)));
+  v.dataset.c = mod ? mod.c : "blue";
+  $(".topbar").dataset.c = v.dataset.c;
+  $("#pt").innerHTML = mod ? `${ic(mod.icon)}${mod.name}` : `${ic("layout-dashboard")}홈`;
+  ({ home: vHome, card: vCard, po: vPo, bk: vBasket, dom: (v, q) => domView(v, q), mat: vMat, spec: vSpec, pest: vPest, add: vAdd, prod: vProd, imp: vImp, rev: vRev, check: vCheck, test: vTest, law: vLaw })[m](v, q, sub);
+   
+  const ry = go.restoreY || 0, vs = go.restoreVS; go.restoreY = 0; go.restoreVS = null; clearTimeout(go.rt); window.scrollTo({ top: ry });
+  if (vs) for (const [id, v] of Object.entries(vs.val || {})) { const el = $("#" + id); if (!el) continue; if (typeof v === "boolean") { if (el.checked !== v) { el.checked = v; el.dispatchEvent(new Event("change", { bubbles: true })); } } else if (el.value !== v && [...(el.options || [{ value: v }])].some(o => o.value === v)) { el.value = v; el.dispatchEvent(new Event(el.tagName === "SELECT" ? "change" : "input", { bubbles: true })); } }
+  if (ry > 0 || vs) { let n = 0, stopped = false; addEventListener("wheel", () => { stopped = true; }, { once: true }); const done = new Set(); const tick = () => { if (stopped || n++ > 30) return; let left = false;
+    if (vs) { for (const [id, s] of Object.entries(vs.sel || {})) { if (done.has("s" + id)) continue; const el = $("#" + id), t = el && el.querySelector(s); if (t) { t.click(); done.add("s" + id); } else left = true; }
+      for (const [id, y] of Object.entries(vs.sc || {})) { const el = $("#" + id); if (el && el.scrollHeight > el.clientHeight && Object.keys(vs.sel || {}).every(k => done.has("s" + k))) { if (Math.abs(el.scrollTop - y) > 4) { el.scrollTop = y; left = true; } else done.add("c" + id); } else left = true; } }
+    if (Math.abs(window.scrollY - ry) > 4) { window.scrollTo({ top: ry }); left = true; }
+    if (left) go.rt = setTimeout(tick, 100); }; go.rt = setTimeout(tick, 80); }
+}
+document.addEventListener("click", e => {
+  const cp = e.target.closest("[data-copy]"); if (cp) { e.preventDefault(); e.stopPropagation(); copyText(COPY[cp.dataset.copy] || "", cp); return; }
+  const bk = e.target.closest("[data-basket]"); if (bk) { e.preventDefault(); toggleBasket(bk.dataset.basket); bk.classList.toggle("on", inBasket(bk.dataset.basket)); bk.innerHTML = basketLabel(bk.dataset.basket); const n = $("#bkN"); if (n) n.textContent = getBasket().length; return; }
+  const cv = e.target.closest("[data-csv]"); if (cv) { e.preventDefault(); if (CSV[cv.dataset.csv]) saveCSV(CSV[cv.dataset.csv]); return; }
+  const fv = e.target.closest("[data-fav]"); if (fv) { e.preventDefault(); toggleFav(fv.dataset.fav, fv.dataset.label || ""); fv.classList.toggle("on", isFav(fv.dataset.fav)); fv.innerHTML = favLabel(fv.dataset.fav); return; }
+  const cm = e.target.closest("[data-cmp]"); if (cm) { e.preventDefault(); toggleCmp(cm.dataset.cmp); $$(`[data-cmp="${CSS.escape(cm.dataset.cmp)}"]`).forEach(b => { b.classList.toggle("on", inCmp(b.dataset.cmp)); b.innerHTML = cmpLabel(b.dataset.cmp, b.dataset.small); }); const n = $("#cmpN"); if (n) n.textContent = getCmp().length; return; }
+  const g = e.target.closest("[data-go]"); if (g) { e.preventDefault(); go(g.dataset.go, g.dataset.q || "", g.dataset.sub || ""); return; }
+  const s = e.target.closest("[data-sugg]"); if (s) { const inp = $("#view .sbox input"); if (inp) { inp.value = s.dataset.sugg; inp.dispatchEvent(new Event("input")); } }
+});
+document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches && e.target.matches('.ccard[role="button"]')) e.target.click(); });
+
+const codeToRaw = s => { const c = String(s || "").trim(); if (!/^\d{8}$/.test(c) || !OURM) return null; const m = OURM.find(o => String(o.code) === c); if (!m) return null; const nm = cleanMat(m.name).replace(/\([^)]*\)|,.*$/g, "").trim(), q = findRawName(m.name) || nm.replace(/\s+/g, ""); window._fromCode = { q, code: c, name: m.name }; return q; };
+$("#hq").addEventListener("keydown", e => { if (e.key === "Enter" && $("#hq").value.trim()) { const q = codeToRaw($("#hq").value) || $("#hq").value.trim(); pushRecent(q); go("mat", q);   $("#hq").value = ""; $("#hq").blur(); } });
+const hqFill = () => { if ($("#hqdl").childElementCount) return; const s = new Set(); ITEMS.forEach(x => s.add(x.name)); M.forEach(x => { const nm = String(x.name || "").replace(/\([^)]*\)/g, "").trim(); if (nm) s.add(nm); }); $("#hqdl").innerHTML = [...s].sort((a, b) => a.localeCompare(b, "ko")).map(x => `<option value="${esc(x)}">`).join(""); };
+$("#hq").addEventListener("focus", hqFill); setTimeout(hqFill, 2000);
+
+const head = m => "";
+const searchBox = (id, ph, val, ex) => `<div class="sbar"><label class="sbox">${ic("search")}<input id="${id}" placeholder="${esc(ph)}" value="${esc(val)}" autocomplete="off"></label></div>`;
+const modOf = id => MODS.find(x => x.id === id);
+
+const CSV = {};
+
+function saveCSV({ name, head, rows }) { saveBlob(`${name}_${localYMD()}.xlsx`, makeXlsx([{ name, head, rows }])); }
+function saveCSVOld({ name, head, rows }) {
+  const cell = c => `"${String(c ?? "").replace(/"/g, '""')}"`;
+  const text = "﻿" + [head, ...rows].map(r => r.map(cell).join(",")).join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
+  a.download = `${name}_${localYMD()}.csv`;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+const csvBtn = (key, data) => { CSV[key] = data; return `<button class="xbtn" data-csv="${key}">${ic("file-spreadsheet")}엑셀로 저장</button>`; };
+
+const getJ = (k, d) => { try { return JSON.parse(store.get(k) || "null") || d; } catch (e) { return d; } };
+const getRecent = () => getJ("pg_recent", []);
+function pushRecent(q) { q = q.trim(); if (q.length < 2) return; store.set("pg_recent", JSON.stringify([q, ...getRecent().filter(x => x !== q)].slice(0, 12))); }
+const getFav = () => getJ("pg_fav", []);
+const isFav = key => getFav().some(f => f.key === key);
+function toggleFav(key, label) { const f = getFav(); store.set("pg_fav", JSON.stringify(isFav(key) ? f.filter(x => x.key !== key) : [{ key, label }, ...f].slice(0, 30))); }
+const favLabel = key => isFav(key) ? `${ic("star-filled")}즐겨찾기됨` : `${ic("star")}즐겨찾기`;
+const favBtn = (key, label) => `<button class="fbtn ${isFav(key) ? "on" : ""}" data-fav="${esc(key)}" data-label="${esc(label)}">${favLabel(key)}</button>`;
+const getCmp = () => getJ("pg_cmp", []);
+const inCmp = n => getCmp().includes(n);
+function toggleCmp(n) { const c = getCmp(); store.set("pg_cmp", JSON.stringify(inCmp(n) ? c.filter(x => x !== n) : [...c, n].slice(-4))); }
+const cmpLabel = (n, small) => inCmp(n) ? `${ic("check")}${small ? "" : "비교에 담김"}` : `${ic("plus")}${small ? "" : "비교에 담기"}`;
+const cmpBtn = (n, small) => "";  
+function bindSearch(id, fn, ms = 250) { const el = $("#" + id); const keep = () => { const qv = el.value.trim(); if (route.q !== qv) { route.q = qv; try { history.replaceState(history.state, "", "#" + [route.m, qv, route.sub].map(s => encodeURIComponent(s || "")).join("/").replace(/\/+$/, "")); } catch (e) {} } }; el.addEventListener("input", deb(() => { keep(); fn(); }, ms)); $$("#view [data-ex]").forEach(b => b.onclick = () => { el.value = b.dataset.ex; fn(); }); setTimeout(() => el.focus(), 0); fn(); }
+
+
+const favGo = key => { const [m, q, sub] = key.split("|"); return `data-go="${esc(m)}" data-q="${esc(q || "")}" data-sub="${esc(sub || "")}"`; };
+function mineTile() {
+  const fv = getFav();
+  if (!fv.length) return "";
+  return `<section class="tile t-mine"><h3>${ic("star")}즐겨찾기</h3><div class="recent">${fv.map(f => `<button ${favGo(f.key)}>${ic("star-filled")}${esc(f.label)}</button>`).join("")}</div></section>`;
+}
+
+const SCOPES = [["card", "통합"], ["mat", "등재"], ["spec", "규격"], ["dom", "국내식품"], ["prod", "건기식 제품"], ["imp", "수입"], ["pest", "잔류농약"], ["add", "첨가물"], ["law", "원문"]];
+function vHome(v) {
+  
+  
+  v.innerHTML = `<div id="homeTdy"></div><div id="homeOld"></div>`; vHomeOld($("#homeOld"));
+  const put = () => { const t = $("#homeTdy"); if (!t) return; t.outerHTML = todayHtml(); bindToday(); };
+  if (_TDI) put(); else requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => revOursAsync(() => { _TDI = null; put(); }), 0)));
+}
+const ME_ERN = () => { const me = store.get("pg_me") || ""; const t = TEAMINFO.find(x => x[0] === me); return t ? [me, t[1]] : ["", ""]; };
+const d8 = s => String(s || "").replace(/-/g, "").slice(0, 8);
+let TDY = [];
+
+const PROCX = /(분말|추출물|추출분말|추출액|농축액|농축분말|농축|파우더|엑기스|오일|건조|원료|혼합분말)+$/;
+function matOfSup(name, mats) {
+  const c = norm(String(name || "").replace(/\s+/g, "").replace(PROCX, "")); if (c.length < 2) return false;
+  for (const m of mats) { const mc = norm(coreName(m).replace(/\s+/g, "").replace(PROCX, "")); if (mc.length < 2) continue; if (mc === c || (c.length >= 2 && mc.includes(c)) || (mc.length >= 3 && c.includes(mc))) return true; }
+  return false;
+}
+let _TDI = null, _REV = null;
+ 
+ 
+const revKey = L => { let s = L.map(x => x.name + "|" + x.delay.when).join("^") + "#"; for (const o of OURM) s += o.code + (o.end ? "x" : "") + o.name.length + ","; let hsh = 0; for (let i = 0; i < s.length; i++) hsh = (hsh * 31 + s.charCodeAt(i)) | 0; return String(hsh); };
+function revOursAsync(done) { if (_REV) return done(); if (!OURM.length) { _REV = []; return done(); } const L = ITEMS.filter(x => x.delay), out = []; let i = 0; const key = revKey(L), sv = getJ("pg_revours", null); if (sv && sv.k === key) { const S = new Set(sv.n); _REV = L.filter(x => S.has(x.name)); return done(); } const step = () => { const t = performance.now(); while (i < L.length && performance.now() - t < 30) { const x = L[i++]; if ((analyzeMat(x.name).ours || []).some(o => !o.end)) out.push(x); } if (i < L.length) setTimeout(step, 15); else { _REV = out; try { store.set("pg_revours", JSON.stringify({ k: key, n: out.map(x => x.name) })); } catch (_) {} done(); } }; setTimeout(step, 0); }
+function todayIssues() { if (!_TDI) _TDI = todayIssues0(); return _TDI; }
+function todayIssues0() {
+  const out = [], [, ern] = ME_ERN(), today = localYMD().replace(/-/g, "");
+  const myV = new Set(PO.filter(r => ern && r.ern === ern).map(r => vnorm(r.v))), seen = new Map();
+  (supplierAlerts() || []).filter(a => matOfSup(a.name, a.sup.mats)).forEach(a => { const key = a.name + "|" + a.sup.name, lab = a.t === "recall" ? "회수" : "부적합"; if (seen.has(key)) { const o = seen.get(key); if (!o.k[1].includes(lab)) o.k[1] += "·" + lab; return; } const o = { k: ["red", lab], t: a.name, w: a.sub, m: `공급업체 ${a.sup.name}${myV.has(vnorm(a.sup.name)) ? " · 내 발주 업체" : ""}`, go: ["prod", a.name, a.t] }; out.push(o); seen.set(key, o); });
+  if (ern) PO.filter(r => r.ern === ern && r.d >= "2026-01-01" && r.open > 0 && r.due && d8(r.due) < today).forEach(r => out.push({ k: ["amber", "납기 지남"], t: r.n, w: `PO ${r.po} · 미입고 ${r.open}${r.un || ""}`, m: `납품일 ${fmtDate(r.due)}`, go: ["po", r.po] }));
+  if (OURM.length && _REV) {   const rev = _REV; if (rev.length) out.push({ k: ["amber", "개정"], t: `${rev[0].delay.when.replace(/일부터 시행/, "일")}부터 규격이 바뀌는 우리 원료`, w: rev.map(x => x.name).join(", "), m: "원료별 바뀌는 내용 보기", go: ["rev", ""] }); }
+  return out;
+}
+function todayHtml() {
+  TDY = todayIssues(); const off = new Set(getJ("pg_dismiss", []));
+  TDY.forEach(x => x.id = [x.k[1], x.t, x.w].join("|"));
+  const L = TDY.map((x, i) => [x, i]).filter(([x]) => !off.has(x.id));
+  if (!L.length) return "";
+  return `<div class="abar">${L.map(([x, i]) => `<div class="aitem" data-ti="${i}"><span class="tag ${x.k[0]}">${x.k[1]}</span><div class="at"><b>${esc(x.t)}</b><span class="w">${esc(x.w)}</span></div><span class="m">${esc(x.m)}</span><button class="ax" data-x="${i}" title="닫기 — 다시 안 보여요" aria-label="닫기">${ic("x")}</button></div>`).join("")}</div>`;
+}
+function bindToday() {
+  $$(".abar .aitem").forEach(el => el.onclick = e => { const x = e.target.closest(".ax"); const it = TDY[+el.dataset.ti];
+    if (x) { e.stopPropagation(); const d = getJ("pg_dismiss", []); d.push(it.id); store.set("pg_dismiss", JSON.stringify(d.slice(-300))); el.remove(); if (!$(".abar .aitem")) $(".abar")?.remove(); return; }
+    go(it.go[0], it.go[1], it.go[2] || ""); });
+}
+
+async function vCard(v, q) {
+  if (!q) return go("home");
+  const A = analyzeMat(q), T = expand(q);
+  const BAS = basisOf(A, q);
+  const fT = BAS.warn && A.food[0] !== "bad" ? "부위 확인 필요" : A.food[0] === "ok" ? "사용 가능" : A.food[0] === "warn" ? "제한적 사용 (부위·조건 확인)" : "목록에 없음";
+  const hT = A.hf[0] === "bad" ? "제조에 쓸 수 없음" : A.g3.length ? "고시형 — 규격 맞추면 사용" : A.ind.length ? "개별인정 — 인정받은 업체·규격만" : "기능성 원료 아님";
+  const ok = A.hf[0] === "bad" ? "bad" : BAS.warn ? "warn" : (A.food[0] === "ok" || A.g3.length) ? "ok" : "warn";
+  v.innerHTML = `<div class="sx"><div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2>${esc(q)}</h2><div style="display:flex;gap:6px">${basketBtn(q)}<button class="abtn" data-go="home">${ic("arrow-left")}처음으로</button></div></div>
+    <div class="chips">${T.slice(0, 10).map(t => `<span>${esc(t === norm(q) ? q : (DISP.get(t) || t))}</span>`).join("")}</div>
+    <div class="verdict ${ok}">${ic(ok === "ok" ? "circle-check" : ok === "bad" ? "ban" : "alert-circle")}<div><div class="big">식품원료 <b>${fT}</b> &nbsp;·&nbsp; 건기식 <b>${hT}</b></div><div class="why">${A.base ? `<b>${esc(A.base)}</b> 기준으로 판단 · ` : ""}${esc([A.food[3], A.hf[3]].filter(Boolean).join(" · "))}</div>${(() => { const B = BAS; return (B.line ? `<div class="why" style="margin-top:4px">근거: ${B.line}</div>` : "") + (B.warn ? `<div class="why" style="margin-top:6px;color:#9a6700;font-weight:600">${ic("alert-triangle")} ${B.warn}</div>` : ""); })()}</div></div>${A.g3.length ? gjInline(A.g3[0]) : ""}${A.add.length ? addInline(A.add) : ""}
+    <div class="sxg">
+      <div class="sxb"><div class="sxt">기준 · 규격<a data-go="${A.g3.length ? "spec" : "mat"}" data-q="${esc(A.base || q)}">자세히</a></div>${A.g3.length ? `<div class="sxl"><span>${esc(A.g3[0].code)} 기능성분(지표성분)</span></div><div style="font-size:13.5px">${esc(String(A.g3[0].content || "").slice(0, 120))}</div>` : ""}${peDet(A)}<div class="sxl"><span>중금속 (건기식 공통)</span><span>납 1.0 · 카드뮴 0.3 mg/kg</span></div>${A.g3.some(x => x.delay) ? `<div class="sxl"><span class="tag amber">개정 예정</span><span>${esc(A.g3.find(x => x.delay).delay.when)}</span></div>` : ""}</div>
+      <div class="sxb" id="sx-ours"></div>
+      <div class="sxb" id="sx-dom"><div class="sxt">국내 제조업체<a data-go="dom" data-q="${esc(q)}">전체 보기</a></div><div class="none">불러오는 중…</div></div>
+      <div class="sxb" id="sx-imp"><div class="sxt">수입 실적 (해외 제조사 → 수입사)<a data-go="imp" data-q="${esc(q)}">전체 보기</a></div><div class="none">불러오는 중…</div></div>
+      <div class="sxb" id="sx-alt" style="display:none;grid-column:1/-1"></div>
+      <div class="sxb" id="sx-impchk"></div>
+      <div class="sxb" id="sx-safe"></div>
+      <div class="sxb" id="sx-prod"><div class="sxt">이 원료 쓴 건기식 제품<a data-go="prod" data-q="${esc(q)}">전체 보기</a></div><div class="none">불러오는 중…</div></div>
+    </div>
+    <div class="acts"><button class="p" id="sxspec">${ic("list-check")}공급사 스펙 확인 항목 (엑셀)</button><button data-go="mat" data-q="${esc(q)}">${ic("list-search")}등재 목록 자세히</button></div>
+  </div></div>`;
+  $("#sxspec").onclick = () => specChecklist(q, A);
+  if (window._fromCode && window._fromCode.q === q) { $(".sx h2").parentElement.insertAdjacentHTML("afterend", `<div style="font-size:12.5px;color:var(--ink-3);margin:-4px 0 6px">자재 ${esc(window._fromCode.code)} · ${esc(window._fromCode.name)}</div>`); window._fromCode = null; }
+  
+  $(".sx h2").nextElementSibling.insertAdjacentHTML("afterbegin", `<button class="abtn" id="sxlink">${ic("link")}링크 복사</button>`);
+  $("#sxlink").onclick = () => { const u = location.href, done = () => { $("#sxlink").innerHTML = ic("check") + "복사됨"; };
+    (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(done, () => { const t = document.createElement("textarea"); t.value = u; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); done(); }); };
+  
+  $(".sx .sxg").insertAdjacentHTML("afterend", `<div class="srcl">${ic("book-2")}근거 원문 ${srcLinks(["hf", "food", ...(A.ind.length ? ["ind"] : []), "add", "dom"])}</div>`);
+  
+  const MK = mixKind(q);
+  if (MK && (MK.k === "flavor" || MK.k === "color" || (!A.g3.length && !A.ind.length && A.hf[0] !== "bad" && A.food[0] !== "ok"))) { const [big, why, gm, gq] = MIXTXT[MK.k], vd = $(".sx .verdict"); vd.className = "verdict warn"; vd.innerHTML = `${ic("stack-2")}<div><div class="big"><b>${esc(big)}</b></div><div class="why">${esc(why)}${gq ? ` · <a data-go="${gm}" data-q="${esc(gq)}" style="color:inherit;text-decoration:underline;cursor:pointer">${esc(gq)} 기준 보기</a>` : ""}</div></div>`; }
+  
+  const g1 = $(".sx .sxg .sxb");
+  const revs = A.g3.filter(x => x.delay).map(x => [x, revDiff(x.code)]).filter(([, d]) => d.length);
+  if (revs.length) g1.insertAdjacentHTML("afterend", `<div class="sxb" style="grid-column:1/-1;border-color:var(--amber)"><div class="sxt">${ic("calendar-event")}규격이 바뀌어요 · ${esc(revs[0][0].delay.when)}<a data-go="rev">전체 개정 보기</a></div>${revs.map(([x, d]) => d.map(z => `<div class="revr"><div><span>지금</span>${esc(z.before)}</div><div><span>바뀜</span><b>${esc(z.after)}</b></div></div>`).join("")).join("")}</div>`);
+  
+  const indCo = [...new Map((A.ind || []).filter(x => x.co).map(x => [x.co + "|" + x.no, x])).values()].sort((a, b) => String(b.dt).localeCompare(String(a.dt)));
+  if (indCo.length) g1.insertAdjacentHTML("afterend", `<div class="sxb"><div class="sxt">개별인정 받은 곳<a data-go="mat" data-q="${esc(A.base || q)}">자세히</a></div>${indCo.slice(0, 5).map(x => `<div class="sxl"><span>${esc(x.co)}</span><span>제${esc(x.no)}호${x.dt ? " · " + esc(String(x.dt).slice(0, 4)) : ""}</span></div>${indDet(x)}`).join("")}${indCo.length > 5 ? `<details class="upd"><summary>나머지 ${indCo.length - 5}곳</summary>${indCo.slice(5).map(x => `<div>${esc(x.co)} · 제${esc(x.no)}호 · ${esc(x.n)}</div>`).join("")}</details>` : ""}<div style="font-size:12px;color:var(--ink-3);margin-top:4px">개별인정 원료는 인정받은 업체(또는 그 업체에서 공급받는 곳)의 원료만 쓸 수 있어요</div></div>`);
+  
+  ALT = { q, ours: A.ours || [], dom: null, imp: null };
+  const ours = A.ours || [], mats = new Set(ours.map(o => String(o.code))), openPo = PO.filter(r => mats.has(String(r.mat)) && r.d >= "2026-01-01" && r.open > 0);
+  if (!OURM.length && RDB) { const L = rdbMatch(expand(q), q), cnt = new Map(); for (const r of L) if (r[12]) { const c = cnt.get(r[12]) || [0, 0]; c[0]++; if (r[1]) c[1]++; cnt.set(r[12], c); } const sups = [...cnt.keys()].sort((a, b) => cnt.get(b)[1] - cnt.get(a)[1] || cnt.get(b)[0] - cnt.get(a)[0]);   $("#sx-ours").innerHTML = `<div class="sxt">${TT("rdb_title", "원료DB")}<a data-go="mat" data-q="${esc(q)}">전체 보기</a></div>` + (L.length ? `<div class="sxl"><span>${L.length.toLocaleString()}건 · 공급사 ${sups.length}곳</span><span>${esc(RDB.asOf.slice(0, 10))}</span></div>` + sups.slice(0, 3).map(n => `<div class="sxl"><span>${rdbCo(n)}</span><span>${cnt.get(n)[0]}건${cnt.get(n)[1] ? " · SAP 등록" : ""}</span></div>`).join("") + (sups.length > 3 ? `<div class="sxl"><span style="color:var(--ink-3)">외 ${sups.length - 3}곳</span></div>` : "") : `<div class="none">원료DB에 없는 원료예요</div>`); } else
+  $("#sx-ours").innerHTML = `<div class="sxt">우리 자재${PO.length ? " · 발주" : ""}<a data-go="mat" data-sub="ours" data-q="${esc(q)}">전체 보기</a></div>` + (ours.length ? ours.slice(0, 3).map(o => `<div class="sxl"><span>${esc(o.name)}</span><span>${o.imp ? "수입" : "내자"} ${esc(o.code)}</span></div>`).join("") + (ours.length > 3 ? `<div class="sxl"><span style="color:var(--ink-3)">외 ${ours.length - 3}종</span></div>` : "") +  (PO.length ? `<div class="sxl" style="margin-top:4px"><span>진행 중 발주</span><span>${openPo.length ? `있음 · ${esc(vname(openPo[0].v || ""))}` : "없음"}</span></div>` : "") : `<div class="none">우리 자재에 없는 원료예요 — 신규 원료</div>`);
+  
+  { const imr = IMP && IMP.rows ? IMP.rows.filter(x => hitAny(norm(x[2]), T)) : [], byK = {}; imr.forEach(x => { (byK[x[5]] = byK[x[5]] || new Set()).add(x[0]); });
+    const nm = (A.base || q) + " " + q, pts = [];
+    if (/소고기|우골|우피|소간|돼지|돈피|닭|계육|오리|우유|유청|카제인|초유|버터|치즈|콜라겐|젤라틴|연골|녹용|태반|계란|난황|난백|프로테오글리칸|엘라스틴|밀크(?!씨슬|시슬|티슬)|whey|casein|bovine|porcine|gelatin|collagen/i.test(nm)) pts.push(["동물성(축산물) 원료", "수출국 위생증명서, 소·반추동물 유래면 BSE(광우병) 관련 국가·부위 확인"]);
+    if (/어유|오메가|크릴|굴추출|굴분말|^굴|oyster|홍합|조개|새우|게껍질|홍게|대게|상어|연어|참치|멸치|오징어|해삼|전복|키토산|글루코사민|콘드로이친|fish|krill/i.test(nm)) pts.push(["수산물 유래 원료", "수출국 위생증명(해당 국가), 중금속(수은·카드뮴), 알레르기(갑각류·조개류) 표시"]);
+    if (/다시마|미역|^김$|김분말|톳|해조|후코이단|알긴산|스피루리나|클로렐라|켈프|kelp|seaweed/i.test(nm)) pts.push(["해조류", "요오드·비소(무기비소) 함량, 중금속"]);
+    if (/대두|콩|옥수수|카놀라|유채|면실|사탕무|알팔파|감자|레시틴|이소플라본|덱스트린|올리고당|전분/.test(nm) && !/콩나물/.test(nm)) pts.push(["GMO 대상 작물 유래 가능", "구분유통증명서(IP) 또는 GMO 표시 대상 여부"]);
+    if (/유산균|프로바이오틱스|락토|비피도|바실루스|효모|균/.test(nm)) pts.push(["미생물 원료", "균주명·기탁번호, 생균수 규격, 유전자변형 여부"]);
+    if (A.pe.length || /잎|뿌리|열매|씨|껍질|추출물|분말/.test(nm)) pts.push(["농산물 유래", "잔류농약(원료별 기준 있으면 그 기준), 원산지 증명"]);
+    pts.push(["일본산이면", "방사능 검사 성적, 생산지 증명(수입 제한 지역 확인)"]);
+    $("#sx-impchk").innerHTML = `<div class="sxt">수입할 때 확인<a data-go="imp" data-sub="cty" data-q="${esc(q)}">원산국별 보기</a></div>`
+      + (Object.keys(byK).length ? Object.entries(byK).map(([k, s]) => `<div class="sxl"><span>${esc(k.replace(/\(.*\)/, ""))}</span><span>${esc([...s].slice(0, 5).join(", "))}${s.size > 5 ? " 외" : ""}</span></div>`).join("") : `<div class="sxl"><span style="color:var(--ink-3)">국가별 수입허용·정밀검사 생략 목록에 따로 없음</span></div>`)
+      + pts.map(([a, b]) => `<div class="sxl"><span><b>${esc(a)}</b></span></div><div style="font-size:12px;color:var(--ink-3);margin:-2px 0 4px">${esc(b)}</div>`).join("")
+      + `<div style="font-size:11.5px;color:var(--ink-3);margin-top:4px">원료 이름으로 고른 확인 포인트예요. 최종 판단은 수입식품정보마루·관할 지방청</div>`; }
+  
+  const sf = [...SAFE.recall.map(r => ["회수", r]), ...SAFE.fail.map(r => ["부적합", r])].filter(([k, r]) => safeRaw(k, r, T)).sort((a, b) => String(b[1][0]).localeCompare(String(a[1][0])));
+  $("#sx-safe").innerHTML = `<div class="sxt">회수 · 부적합 이력<a data-go="prod" data-sub="recall" data-q="${esc(q)}">전체 보기</a></div>` + (sf.length ? sf.slice(0, 3).map(([k, r]) => `<div class="sxl"><span><span class="tag red">${k}</span> ${esc(r[1])} · ${esc(r[2])}</span><span>${fmtDate(r[0])}</span></div>`).join("") : `<div class="none">최근 이력 없음</div>`);
+  
+  
+  loadForec().then(ok => { if (!ok || !$("#sx-safe")) return; const TE = [...new Set([q, A.base, ...T.map(t => DISP.get(t) || t)].filter(Boolean))]; const hit = [], seen = new Set(); for (let i = 0; i < FOREC.length && hit.length < 30; i++) if (foreHit(i, TE)) { const k = FOREC[i][1] + "|" + FOREC[i][3]; if (!seen.has(k)) { seen.add(k); hit.push(FOREC[i]); } }
+    if (hit.length) { const box = $("#sx-safe"); box.querySelector(".none")?.remove(); box.insertAdjacentHTML("beforeend", hit.slice(0, 3).map(x => `<div class="sxl"><span><span class="tag amber">해외 회수</span> ${esc(x[1])} · ${esc(x[3].slice(0, 70))}</span><span>${fmtDate(x[0])}</span></div>`).join("") + (hit.length > 3 ? `<div class="sxl"><span style="color:var(--ink-3)">해외 회수 외 ${hit.length - 3}건</span></div>` : "")); } });
+  
+  loadForec().then(() => loadImh(() => { if (!IMHN) IMHN = IMHR.map(r => ({ a: norm(`${r.itm}|${r.ko}|${r.en}|${r.raw}`), b: norm(`${r.mc}|${r.xc}|${r.mf}|${r.im}`) }));
+    const G = new Map(); for (let i = 0; i < IMHR.length; i++) if (IMHR[i].rw && hitAny(IMHN[i].a, T)) { const r = IMHR[i], k = r.mf + "|" + r.im, g = G.get(k); if (!g || r.dt > g.dt) G.set(k, r); }
+    const gs = [...G.values()].sort((a, b) => String(b.dt).localeCompare(String(a.dt))); ALT.imp = gs; renderAlt();
+    if ($("#sx-imp")) $("#sx-imp").innerHTML = `<div class="sxt">수입 실적 (해외 제조사 → 수입사)<a data-go="imp" data-q="${esc(q)}">전체 보기</a></div>` + (gs.length ? gs.slice(0, 4).map(r => `<div class="sxl"><span><b>${esc(r.mf)}</b>${foreTag(r.mf)} (${esc(r.mc)}) → ${esc(r.im)}</span><span>${fmtDate(r.dt)}</span></div>`).join("") : `<div class="none">최근 수입 실적 없음</div>`); }));
+  
+  loadProd(() => { if (!PRODN) PRODN = PRODR.map(r => ({ raw: norm(r.raw), n: norm(r.n), co: norm(r.co) }));
+    const idx = []; for (let i = 0; i < PRODR.length; i++) if (hitAny(PRODN[i].raw, T)) idx.push(i);
+    if ($("#sx-prod")) $("#sx-prod").innerHTML = `<div class="sxt">이 원료 쓴 건기식 제품<a data-go="prod" data-q="${esc(q)}">전체 보기</a></div>` + (idx.length ? `<div class="sxl"><span>신고 제품</span><span>업체 ${new Set(idx.map(i => PRODR[i].co)).size}곳</span></div>` + idx.slice(0, 2).map(i => `<div class="sxl"><span>${esc(PRODR[i].n)}</span><span>${esc(PRODR[i].co)}${coLine(PRODR[i].co)}</span></div>`).join("") : `<div class="none">신고 제품 없음</div>`); });
+  
+  if (await loadDomYears([]) && await loadDomMk()) { await loadDomCo();
+    const TK = T.some(t => /[가-힣]/.test(t)) ? T.filter(t => /[가-힣]/.test(t)) : T; 
+    const fq = formOf(q), G = new Map(); for (let i = 0; i < DOMMK.length; i++) if (hitAny(DOMMK.N[i], TK)) { const x = DOMMK[i], co = DOMIDX.cos[x[1]], fr = formRank(fq, x[0]), g = G.get(co) || { co, n: x[0], dt: "", live: false, fr: 9 }; if (fr < g.fr || (fr === g.fr && x[2] > g.dt)) { g.dt = x[2]; g.n = x[0]; g.fr = fr; } if (!x[4]) g.live = true; G.set(co, g); }
+    const gs = [...G.values()].sort((a, b) => (a.fr - b.fr) || (b.live - a.live) || b.dt.localeCompare(a.dt));
+    ALT.dom = gs; renderAlt();
+    if ($("#sx-dom")) $("#sx-dom").innerHTML = `<div class="sxt">국내 제조업체<a data-go="dom" data-q="${esc(q)}">전체 보기</a></div>` + (gs.length ? [...gs].sort((a, b) => isOurSup(b.co) - isOurSup(a.co)).slice(0, 4).map(g => `<div class="sxl"><span><b>${coN(g.co, esc(g.co))}</b> ${esc(g.n)}${coLine(g.co)}</span><span>${fmtDate(g.dt)}</span></div>`).join("") : `<div class="none">원료로 보고한 국내 업체 없음${DOMIDX.partial ? ` (자료 받는 중 · ${domProgT()})` : ""}</div>`);
+  } else if ($("#sx-dom")) $("#sx-dom").innerHTML = `<div class="sxt">국내 제조업체</div><div class="none">국내식품 자료 받는 중</div>`;
+}
+
+function specChecklist(q, A) {
+  const rows = [], add = (g, item, std, src) => rows.push([g, item, std, src, "", "", ""]);
+  add("사용 가부", "식품원료", A.food[2], A.food[3]); add("사용 가부", "건강기능식품 원료", A.hf[2], A.hf[3]);
+  A.g3.forEach(x => { add("고시형 규격", "기능성분(지표성분) 함량", one(x.content || ""), `건기식 공전 제3. ${x.code}`); String(x.spraw || "").split(/\n|(?=\(\d+\))/).map(s => s.trim()).filter(Boolean).forEach(s => add("고시형 규격 (원료성 제품)", s.split(/[:：—]/)[0].trim(), s, `건기식 공전 제3. ${x.code}`)); if (x.intake) add("고시형 규격", "일일섭취량", one(x.intake), `건기식 공전 제3. ${x.code}`); if (x.delay) add("개정 예정", "시행 예정 개정", `${x.delay.no} ${x.delay.when}`, "건기식 공전"); });
+  A.ind.slice(0, 5).forEach(r => add("개별인정", r.n, `인정번호 ${r.no}${r.co ? " · " + r.co : ""}`, "기능성 원료 인정현황"));
+  add("공통 규격", "납", "1.0 mg/kg 이하 (개별 규격 없을 때)", "건기식 공전 제2. 공통 기준"); add("공통 규격", "카드뮴", "0.3 mg/kg 이하 (개별 규격 없을 때)", "건기식 공전 제2. 공통 기준");
+  A.pe.slice(0, 60).forEach(r => add("잔류농약", `${r.ko}${r.en ? " (" + r.en + ")" : ""}`, `${r.v} mg/kg (${r.food})`, "식품공전 [별표 4]"));
+  if (!A.pe.length) add("잔류농약", "농약 잔류", "원료별 기준 없음 — 식품 일반 기준(0.01 mg/kg 일률기준 등) 적용", "식품공전");
+  add("서류", "COA (시험성적서)", "로트별", ""); add("서류", "원산지·제조원 확인", "", ""); add("서류", "알레르기 유발물질", "", "");
+  saveBlob(`공급사스펙확인_${q}_${localYMD()}.xlsx`, makeXlsx([{ name: "스펙 확인", head: ["구분", "항목", "공전 기준", "근거", "공급사 스펙", "COA 값", "적합 여부"], rows }]));
+}
+
+function homePreview(scope, q) {
+  const box = $("#hpv"); if (!box) return;
+  q = String(q || "").trim(); if (!q || (q.length < 2 && !/[가-힣]/.test(q))) { box.innerHTML = ""; fitUp(); return; }
+  const more = (n, lab) => `<button class="pvgo" data-pvgo="1">${lab} ${ic("arrow-right")}</button>`;
+  const list = (rows, lab) => { box.innerHTML = rows.length ? `<div class="hpv">${rows.slice(0, 5).map(r => `<div class="pvr">${r}</div>`).join("")}${more(rows.length, `${lab} ${rows.length > 5 ? "전체 " + rows.length.toLocaleString() + "건 " : ""}보기`)}</div>` : `<div class="hpv"><div class="pvr" style="color:var(--ink-3)">찾은 게 없어요 — 다른 이름(영문·학명)으로 쳐 보세요</div></div>`; fitUp(); };
+  if (scope === "card" || scope === "mat" || scope === "spec" || scope === "add" || scope === "pest") {
+    if (/^\d{8}$/.test(q)) { box.innerHTML = `<div class="hpv"><div class="pvr">자재코드 ${esc(q)} — Enter로 이 자재의 통합 결과를 열어요</div></div>`; return; }
+    const A = analyzeMat(q);
+    if (scope === "card") {
+      const BAS = basisOf(A, q), ours = (A.ours || []).filter(o => !o.end).length;
+      const food = BAS.warn && A.food[0] !== "bad" ? ["amber", "부위 확인 필요"] : A.food[0] === "ok" ? ["green", "사용 가능"] : A.food[0] === "warn" ? ["amber", "제한적 사용 — 부위·조건 확인"] : A.food[0] === "info" ? ["violet", "식품첨가물 — 첨가물 기준대로"] : A.food[0] === "bad" ? ["red", "사용 불가"] : ["gray", "식품원료 목록에 없음"];
+      const hf = A.hf[0] === "bad" ? ["red", "제조에 쓸 수 없음"] : A.g3.length ? ["green", `고시형 (제3. ${A.g3[0].code}) — 규격 맞추면 사용`] : A.ind.length ? ["amber", `개별인정 — 인정받은 업체·규격만 (${A.ind.length}건)`] : ["gray", "기능성 원료 아님"];
+      const T = A.qs || [], since = new Date(Date.now() - 365 * 86400e3).toISOString().slice(0, 10);
+      const safeN = window.SAFE ? [...SAFE.recall, ...SAFE.fail].filter(x => x[0] >= since && T.some(t => t.length >= 2 && norm(x[1]).includes(t))).length : 0;
+      const rev = A.g3.find(x => x.delay);
+      const ext = [ours ? `우리 자재 ${ours}` : "", rev ? `<b style="color:var(--amber)">${esc(rev.delay.when.replace(/부터 시행/, ""))}부터 규격 바뀜</b>` : "", safeN ? `<b style="color:var(--red)">최근 1년 회수·부적합 ${safeN}건</b>` : ""].filter(Boolean);
+      const om = (A.ours || []).filter(o => !o.end);
+      const hfS = A.hf[0] === "bad" ? ["red", "건기식 제조 불가"] : A.g3.length ? ["green", "건기식 고시형 " + A.g3[0].code] : A.ind.length ? ["amber", "건기식 개별인정 " + A.ind.length + "건"] : ["gray", "건기식 기능성 원료 아님"];
+      box.innerHTML = `<div class="hpv"><div class="pvt"><b>${esc(q)}</b><span class="tag ${food[0]}">국내 식품 ${esc(food[1])}</span><span class="tag ${hfS[0]}">${esc(hfS[1])}</span><button class="pvgo" data-pvgo="1" style="margin:0 0 0 auto">통합 결과 ${ic("arrow-right")}</button></div>
+        ${BAS.warn ? `<div class="pvr" style="color:var(--amber);white-space:normal">${BAS.warn}</div>` : ""}
+        ${BAS.line ? `<div class="pvr m">근거 · ${BAS.line}</div>` : ""}
+        ${om.length ? `<div class="pvr"><span class="m">우리 자재</span> ${om.slice(0, 8).map(o => `<span class="code" title="${esc(o.name)}">${esc(o.code)}</span>`).join(" · ")}${om.length > 8 ? ` <span class="m">외 ${om.length - 8}</span>` : ""}</div>` : ""}
+        ${ext.filter(x => !/^우리 자재/.test(x)).length ? `<div class="pvr">${ext.filter(x => !/^우리 자재/.test(x)).join(" · ")}</div>` : ""}</div>`; fitUp(); return;
+    }
+    if (scope === "mat") return list(Object.values(A.L).flat().map(r => `<b>${esc(r.name)}</b> <span class="m">${esc(r.latin || "")}${r.part ? " · " + esc(r.part) : ""}</span>`), "등재 확인");
+    if (scope === "spec") return list(A.g3.map(x => `<b>${esc(x.name)}</b> <span class="m">제3. ${esc(x.code)}${x.intake ? " · " + esc(String(x.intake).slice(0, 40)) : ""}</span>`), "규격");
+    if (scope === "add") return list(A.add.map(x => `<b>${esc(x.n)}</b> <span class="m">${esc(x.cat || "")}</span>`), "첨가물");
+    if (scope === "pest") { const fs = [...new Set(A.pe.map(r => r.food))]; return list(fs.map(f => `<b>${esc(f)}</b> <span class="m">농약 ${A.pe.filter(r => r.food === f).length}종 기준</span>`), "잔류농약"); }
+  }
+  const lab = { dom: "국내식품", prod: "건기식 제품", imp: "수입", law: "원문" }[scope] || "";
+  box.innerHTML = `<div class="hpv"><div class="pvr">Enter를 누르면 ${esc(lab)}에서 "${esc(q)}"을(를) 찾아요</div></div>`; fitUp();
+}
+
+function fitUp() {
+  
+  const hero = $(".t-hero"), tile = $(".t-up"), L = $(".uplist"), um = $("#upmore"); if (!hero || !tile || !L || L.classList.contains("open")) return;
+  tile.style.minHeight = ""; const rows = [...L.querySelectorAll(".row")]; rows.forEach(x => x.style.display = "none"); if (um) um.style.display = "";
+  const H = hero.offsetHeight; let k = 0;
+  while (k < rows.length) { rows[k].style.display = "flex"; if (k === rows.length - 1 && um) um.style.display = "none"; if (tile.scrollHeight > H + 1) { rows[k].style.display = "none"; if (um) um.style.display = ""; break; } k++; }
+  if (um) um.innerHTML = `${ic("chevron-down")}나머지 ${rows.length - k}개 더 보기`;
+  tile.style.minHeight = H + "px";
+}
+if (!window._fitUpR) { window._fitUpR = 1; window.addEventListener("resize", deb(() => fitUp(), 150)); }
+function vHomeOld(v) {
+  const ups = ITEMS.filter(x => x.delay);
+  const upRow = x => `<button class="row" data-go="rev" data-q="${esc(x.code)}" title="지금과 바뀔 내용 보기"><span class="c">${esc(x.code)}</span><span class="n">${esc(x.name)}</span><span class="d">${esc(x.delay.when.replace(/일부터 시행/, "").replace(/(\d{4})년\s*(\d+)월\s*(\d+)/, "$1.$2.$3"))}~</span></button>`;
+  const upHtml = ups.length ? `<div class="uplist">${ups.map(upRow).join("")}</div>${ups.length > 4 ? `<button class="upmore" id="upmore">${ic("chevron-down")}나머지 ${ups.length - 4}개 더 보기</button>` : ""}` : `<div style="font-size:14px">시행 전인 개정 조항이 없어요.</div>`;
+  let scope = store.get("pg_scope2") || "card"; if (!SCOPES.some(s => s[0] === scope)) scope = "card";
+  const rc = getRecent();
+  const L = window.LATEST || {};
+  const latestTile = (cls, icon, title, sub, rows, go, empty) => `<section class="tile t-new ${cls}"><h3>${ic(icon)}${title}<small>${sub}</small><button class="all" data-go="${go}">${ic("arrow-right")}</button></h3>${rows.length ? rows.join("") : `<div class="e">${empty}</div>`}</section>`;
+  const domRows = (L.dommk || []).slice(0, 6).map(r => `<button class="nrow" data-go="dom" data-q="${esc(r[0])}"><span class="n">${esc(r[0])}</span><span class="m">${coN(r[1], esc(r[1]))} · ${esc(r[3] || "")}</span><span class="d">${fmtDate(r[2])}</span></button>`);
+  const prodRows = (L.prod || []).map(r => `<button class="nrow" data-go="prod" data-sub="n" data-q="${esc(r[0])}"><span class="n">${esc(r[0])}</span><span class="m">${esc(r[1])} · ${esc(r[3] || "")}</span><span class="d">${fmtDate(r[2])}</span></button>`);
+  const imhRows = (L.imh || []).map(r => `<button class="nrow" data-go="imp" data-q="${esc(r[2])}"><span class="n">${esc(r[2])}<em class="tag ${r[0] === "건기식" ? "green" : r[0] === "첨가물" ? "violet" : "sky"}">${esc(r[0])}</em></span><span class="m">${esc(r[3])} · ${esc(r[5] || "")}</span><span class="d">${fmtDate(r[1])}</span></button>`);
+  v.innerHTML = `<div class="bento">
+    <section class="tile t-hero"><h2 class="htitle">무엇을 찾을까요?</h2>
+      <div class="scopes" id="hscope">${SCOPES.map(([k, n]) => `<button data-k="${k}" aria-selected="${k === scope}">${n}</button>`).join("")}</div>
+      <form id="hf">${ic("search")}<input id="hbig" placeholder="${esc(({ card: "원료명 · 영문명 · 학명 · 자재코드" })[scope] || "원료명 · 영문명 · 학명")}" autocomplete="off"><button type="submit">조회</button></form><div id="hpv"></div>
+      ${rc.length ? `<div class="hrecent"><span>${ic("history")}최근</span>${rc.slice(0, 10).map(q => `<button data-go="mat" data-q="${esc(q)}" title="${esc(q)}">${esc(q)}</button>`).join("")}</div>` : ""}</section>
+    <section class="tile t-up"><h3 class="h3go" data-go="rev" title="지금과 바뀔 내용 전체 보기">${ic("calendar-event")}곧 시행되는 개정<small>${ups.length}개 원료</small>${ic("chevron-right")}</h3>${upHtml}<div class="foot2">시행일 전까지는 종전 규정 · <button class="lnk2" data-go="law" data-sub="rev">개정 이력</button></div></section>
+    ${latestTile("rose", "building-factory-2", "최근 나온 국내 원료 제품", "추출물·농축액·분말 · 품목제조보고", domRows, "dom", "국내식품 데이터가 아직 없어요.")}
+    ${latestTile("sky", "truck-delivery", "최근 수입된 원료", L.asOfImh ? `수입 실적 원료성 · ${esc(L.asOfImh)} 기준` : "", imhRows, "imp", "수입이력 데이터가 아직 없어요.")}
+    ${mineTile()}
+  </div>
+  <div class="foot">원문을 찾아 보여주는 페이지예요 · 최종 판단 전 국가법령정보센터·식품안전나라 원문 확인${TT("contact", "")}</div>`;
+  const PH = { card: "원료명 · 영문명 · 학명 · 자재코드", mat: "원료명 · 영문명 · 학명", spec: "고시형 원료명 · 성분", dom: "원재료명 · 제품명", prod: "원재료명 · 제품명 · 업체명", imp: "원료명 · 제품명", pest: "식품명 (홍삼, 녹차…)", add: "첨가물명", law: "원문에서 찾을 말" };
+  const setScope = k => { scope = k; store.set("pg_scope2", k); $$("#hscope button").forEach(b => b.setAttribute("aria-selected", b.dataset.k === k)); $("#hbig").placeholder = PH[k]; $("#hbig").focus(); };
+  $$("#hscope button").forEach(b => b.onclick = () => { setScope(b.dataset.k); homePreview(scope, $("#hbig").value); });
+  $("#hbig").addEventListener("input", deb(() => { const h = $("#hbig"); if (h) homePreview(scope, h.value); }, 300)); requestAnimationFrame(() => fitUp());
+  $("#hpv").addEventListener("click", e => { if (e.target.closest("[data-pvgo]")) $("#hf").requestSubmit(); });
+  $("#hbig").placeholder = PH[scope];
+  $("#hf").onsubmit = e => { e.preventDefault(); const q = $("#hbig").value.trim(); if (!q) return; if (scope === "card" || scope === "mat") pushRecent(q); scope === "law" ? go("law", q, "search") : go(scope === "card" ? "mat" : scope, q); };  
+  const um = $("#upmore"); if (um) um.onclick = () => { const l = $(".uplist"); l.classList.toggle("open"); if (l.classList.contains("open")) { l.querySelectorAll(".row").forEach(x => x.style.display = "flex"); um.innerHTML = `${ic("chevron-up")}접기`; } else fitUp(); };
+  setTimeout(() => $("#hbig")?.focus(), 0);
+}
+
+
+
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function zipStore(files) {
+  const enc = new TextEncoder(), parts = [], central = []; let off = 0;
+  for (const f of files) {
+    const nm = enc.encode(f.name), d = typeof f.data === "string" ? enc.encode(f.data) : f.data, crc = crc32(d);
+    const lh = new DataView(new ArrayBuffer(30));
+    [[0, 0x04034b50, 4], [4, 20, 2], [6, 0x0800, 2], [8, 0, 2], [10, 0, 2], [12, 0x21, 2], [14, crc, 4], [18, d.length, 4], [22, d.length, 4], [26, nm.length, 2], [28, 0, 2]].forEach(([o, v, s]) => s === 4 ? lh.setUint32(o, v, true) : lh.setUint16(o, v, true));
+    parts.push(new Uint8Array(lh.buffer), nm, d);
+    const ch = new DataView(new ArrayBuffer(46));
+    [[0, 0x02014b50, 4], [4, 20, 2], [6, 20, 2], [8, 0x0800, 2], [10, 0, 2], [12, 0, 2], [14, 0x21, 2], [16, crc, 4], [20, d.length, 4], [24, d.length, 4], [28, nm.length, 2], [30, 0, 2], [32, 0, 2], [34, 0, 2], [36, 0, 2], [38, 0, 4], [42, off, 4]].forEach(([o, v, s]) => s === 4 ? ch.setUint32(o, v, true) : ch.setUint16(o, v, true));
+    central.push(new Uint8Array(ch.buffer), nm);
+    off += 30 + nm.length + d.length;
+  }
+  const cs = central.reduce((a, b) => a + b.length, 0), end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, cs, true); end.setUint32(16, off, true);
+  return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+}
+function makeXlsx(sheets) {
+  const x = s => String(s ?? "").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const col = i => { let s = ""; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+  const used = new Set(), sname = n => { let b = String(n).replace(/[\[\]:*?\/\\]/g, " ").slice(0, 31) || "Sheet", s = b, k = 2; while (used.has(s)) s = b.slice(0, 28) + " " + k++; used.add(s); return s; };
+  const sh = sheets.map((s, i) => ({ ...s, nm: sname(s.name), id: i + 1 }));
+  const sheetXml = s => {
+    const all = [s.head, ...s.rows];
+    const w = s.head.map((h, ci) => Math.min(55, Math.max(10, ...all.slice(0, 200).map(r => Math.max(...String(r[ci] ?? "").split(/\n/).map(l => [...l].reduce((a, c) => a + (/[가-힣ㄱ-ㅎ]/.test(c) ? 1.8 : 1.05), 0))) + 2))));
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${w.map((v, i) => `<col min="${i + 1}" max="${i + 1}" width="${v.toFixed(1)}" customWidth="1"/>`).join("")}</cols><sheetData>${all.map((r, ri) => `<row r="${ri + 1}">${r.map((v, ci) => `<c r="${col(ci)}${ri + 1}" t="inlineStr" s="${ri === 0 ? 1 : 2}"><is><t xml:space="preserve">${x(v)}</t></is></c>`).join("")}</row>`).join("")}</sheetData>${s.rows.length ? `<autoFilter ref="A1:${col(s.head.length - 1)}${s.rows.length + 1}"/>` : ""}</worksheet>`;
+  };
+  return zipStore([
+    { name: "[Content_Types].xml", data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sh.map(s => `<Override PartName="/xl/worksheets/sheet${s.id}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}</Types>` },
+    { name: "_rels/.rels", data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
+    { name: "xl/workbook.xml", data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sh.map(s => `<sheet name="${x(s.nm)}" sheetId="${s.id}" r:id="rId${s.id}"/>`).join("")}</sheets></workbook>` },
+    { name: "xl/_rels/workbook.xml.rels", data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sh.map(s => `<Relationship Id="rId${s.id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${s.id}.xml"/>`).join("")}<Relationship Id="rId${sh.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>` },
+    { name: "xl/styles.xml", data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="10"/><name val="맑은 고딕"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="맑은 고딕"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0F3B30"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="3"><xf/><xf fontId="1" fillId="2" applyFont="1" applyFill="1"/><xf applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs></styleSheet>` },
+    ...sh.map(s => ({ name: `xl/worksheets/sheet${s.id}.xml`, data: sheetXml(s) }))
+  ]);
+}
+function saveBlob(name, blob) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 800); }
+
+
+document.addEventListener("click", async e => { const a = e.target.closest && e.target.closest(".fskno"); if (!a) return; e.preventDefault(); const no = a.dataset.no;
+  try { await navigator.clipboard.writeText(no); } catch (x) { const ta = document.createElement("textarea"); ta.value = no; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); } catch (y) {} ta.remove(); }
+  window.open("https://www.foodsafetykorea.go.kr/portal/specialinfo/searchInfoProduct.do?menu_grp=MENU_NEW04&menu_no=2815", "_blank", "noopener");
+  let t = document.getElementById("fsktoast"); if (!t) { t = document.createElement("div"); t.id = "fsktoast"; t.style.cssText = "position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#16302a;color:#fff;padding:10px 16px;border-radius:10px;font-size:13.5px;z-index:9999;box-shadow:0 6px 20px rgba(0,0,0,.2)"; document.body.appendChild(t); }
+  t.innerHTML = "품목보고번호 <b>" + no + "</b> 복사했어요 — 식품안전나라 <b>품목보고번호</b> 칸에 붙여넣고 검색하세요"; t.style.display = "block"; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = "none", 6000); });
+
+document.addEventListener("click", async e => {
+  const tr = e.target.closest && e.target.closest("tr.dmrow"); if (!tr || e.target.closest(".fskno, a, button, input, select")) return;
+  const nx = tr.nextElementSibling; if (nx && nx.classList.contains("dmdet")) { nx.remove(); tr.classList.remove("open"); return; }
+  const no = tr.dataset.no, dt = String(tr.dataset.dt || ""), src = tr.dataset.src, y = dt.slice(0, 4), cols = tr.children.length;
+  const det = document.createElement("tr"); det.className = "dmdet"; det.innerHTML = `<td colspan="${cols}" style="background:var(--bg-2,#f7f8f7)"><div style="padding:6px 4px;font-size:13px;color:var(--ink-3)">불러오는 중…</div></td>`; tr.after(det); tr.classList.add("open");
+  const rows = []; let co = "";
+  if (src === "건기") {
+    await new Promise(res => loadProd(res)); const p = PRODR.find(x => String(x.no) === no);
+    if (p) { co = p.co; rows.push(["제품명", p.n], ["분류", "건강기능식품"], ["제형", p.shp], ["신고일", fmtDate(p.dt)], ["원재료", p.raw], ["기능성", p.f]); }
+  } else {
+    const A = DOMY[y]; const i = A ? A.findIndex(o => String(o.no) === no) : -1; const o = i >= 0 ? A[i] : null;
+    let raw = "";
+    if (o && (DOMIDX.rawYears || []).includes(y)) { await loadDomRaw([y]); raw = A.raw ? A.raw[i] || "" : ""; }
+    if (o) { co = o.co; rows.push(["제품명", o.n], ["품목유형", o.t], ["보고일", fmtDate(o.dt)], ["소비기한", o.life], ["생산 종료", o.end ? "예 (생산 종료)" : "아니오"], ["용도", o.use],
+      ["원재료", raw ? raw + (raw.length >= 199 ? " …(앞부분)" : "") : ((DOMIDX.rawYears || []).includes(y) ? "원재료 자료에 없음" : "원재료는 최근 10년 보고분만 있어요")]); }
+  }
+  const ci = co ? coInfo(co) : null;
+  if (co) rows.push(["업체", co + (ci ? ` — ${ci[0] || ""}` : "")], ["업종 · 허가일", ci ? [ci[1], ci[2] ? fmtDate(ci[2]) + " 허가" : ""].filter(Boolean).join(" · ") : ""]);
+  const pen = co ? coPen(co) : null;
+  det.firstElementChild.innerHTML = `<div style="padding:6px 4px 10px"><div class="rows">${rows.filter(r => r[1] && String(r[1]).trim()).map(([k, v]) => `<div class="r"><div class="k">${esc(k)}</div><div class="v" style="white-space:pre-wrap">${esc(v)}</div></div>`).join("")}
+    ${pen ? `<div class="r"><div class="k">행정처분</div><div class="v">${pen.map(x => esc(fmtDate(x[0]) + " " + x[1] + " — " + x[2])).join("<br>")}</div></div>` : ""}</div>
+    <div style="font-size:12.5px;color:var(--ink-3);margin-top:6px">품목보고번호 <a class="fskno" data-no="${esc(no)}">${esc(no)}</a> — 누르면 복사하고 식품안전나라를 열어요 · 식품안전나라 ${src === "건기" ? "건강기능식품 품목제조신고(C003)" : "식품(첨가물)품목제조보고(I1250·C002)"} 자료</div></div>`;
+});
+async function copyText(t, btn) {
+  try { await navigator.clipboard.writeText(t); } catch (e) { const ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); } catch (e2) {} ta.remove(); }
+  if (btn) { const o = btn.innerHTML; btn.innerHTML = `${ic("check")}복사됨`; btn.classList.add("on"); setTimeout(() => { btn.innerHTML = o; btn.classList.remove("on"); }, 1200); }
+}
+const COPY = {}; let copySeq = 0;
+const copyBtn = t => "";  
+
+const OURM = window.OURMAT ? window.OURMAT.rows.map(r => ({ code: r[0], name: r[1], co: r[2], imp: r[3], end: r[4], hay: r[5], en: r[6] || "", sap: r[7] || "", type: r[8] || "", made: r[9] || "" })) : [];
+let OURN = null;
+let OURW = null;
+ 
+const codeName = q => { if (!/^\d{8}$/.test(q) || !OURM.length) return null; const o = OURM.find(x => String(x.code) === q); if (!o) return null; const nm = String(o.name).replace(/^\s*\([^)]*\)\s*/, "").split(/[\/+=]/)[0].replace(/\([^)]*\)|\[[^\]]*\]/g, "").trim(); return { o, nm: nm || o.name }; };
+let SUPBYC = null; 
+ 
+const supSMOf = c => { supOfCode(c); return SUPSM.get(String(c)) || { s: [], m: [] }; }; let SUPSM = new Map();
+const supOfCode = c => { if (!window.SUPM) return []; if (!SUPBYC) { SUPBYC = new Map(); for (const r of SUPM.rows) for (const [mc] of (r[5] || [])) { const L = SUPBYC.get(mc) || []; L.push(`${r[1]}${vcode(r[0])} · ${r[2]}`); SUPBYC.set(mc, L); const x = SUPSM.get(mc) || { s: [], m: [] }, nm = `${r[1]}${vcode(r[0])}`; if (/공급/.test(r[2]) && !x.s.includes(nm)) x.s.push(nm); if (/제조/.test(r[2]) && !x.m.includes(nm)) x.m.push(nm); SUPSM.set(mc, x); } } return SUPBYC.get(String(c)) || []; };
+ 
+let OURL_OPEN = ""; document.addEventListener("toggle", e => { const d = e.target; if (d.classList && d.classList.contains("ourl")) OURL_OPEN = d.open ? d.dataset.k : ""; }, true);
+const ourLine = (q, cn, flat) => { if (!OURM.length && RDB && !cn) return rdbLine(q);   const L = cn ? [cn.o] : ourMatch(expand(q)).filter(o => !o.end); if (!L.length) return "";
+  const sup = !!window.SUPM, one = s => esc(String(s || "—").replace(/\s+/g, " ").trim());
+  const TB = () => `<div class="tw"><table class="t ourt"><thead><tr><th>원료코드</th><th>자재명</th><th>구분</th><th>원산국</th>${sup ? "<th>공급업체</th><th>제조업체</th>" : ""}<th>등록일</th></tr></thead><tbody>${L.map(o => { const S = sup ? supSMOf(o.code) : null, co = L2 => L2.length ? L2.map(x => `<div class="oco">${esc(x)}</div>`).join("") : "—"; return `<tr class="clk" data-go="mat" data-q="${esc(matQuery(o.name))}"><td class="code">${esc(o.code)}</td><td title="${esc(o.name)}">${one(o.name)}</td><td>${o.imp ? "수입" : "내자"}</td><td>${one(o.co)}</td>${sup ? `<td>${co(S.s)}</td><td>${co(S.m)}</td>` : ""}<td>${one(o.made)}</td></tr>`; }).join("")}</tbody></table></div>`;
+  if (flat) return `<div class="ourl ourflat"><div class="ofh">${ic("package")}<b>우리 자재 ${L.length}</b><small>SAP ${esc(window.OURMAT.asOf || "")} 기준 · 단종 제외</small></div>${TB()}</div>`;
+  return `<details class="ourl" data-k="${esc(q)}"${OURL_OPEN === q ? " open" : ""}><summary>${ic("package")}<b>${cn ? `원료코드 ${esc(q)} → ${esc(cn.nm)}` : `우리 자재 ${L.length}`}</b><span class="ois">${L.map(o => `<span class="mcode" title="${esc(o.name)}">${esc(o.code)}</span>`).join("")}</span><span class="oiv">자세히 ${ic("chevron-down")}</span></summary>
+    <div class="tw"><table class="t ourt"><thead><tr><th>원료코드</th><th>자재명</th><th>구분</th><th>원산국</th>${sup ? "<th>공급업체</th><th>제조업체</th>" : ""}<th>등록일</th></tr></thead><tbody>${L.map(o => { const S = sup ? supSMOf(o.code) : null, co = L2 => L2.length ? L2.map(x => `<div class="oco">${esc(x)}</div>`).join("") : "—"; return `<tr class="clk" data-go="mat" data-q="${esc(matQuery(o.name))}"><td class="code">${esc(o.code)}</td><td title="${esc(o.name)}">${one(o.name)}</td><td>${o.imp ? "수입" : "내자"}</td><td>${one(o.co)}</td>${sup ? `<td>${co(S.s)}</td><td>${co(S.m)}</td>` : ""}<td>${one(o.made)}</td></tr>`; }).join("")}</tbody></table></div></details>`; };
+function ourMatch(qs) {
+  if (!OURM.length) return [];
+  if (!OURN) OURN = OURM.map(o => norm(o.hay));
+  const ts = qs.filter(t => t.length >= 2);
+  if (!OURW) OURW = OURM.map(o => " " + String(o.hay || "").toLowerCase().replace(/[^a-z0-9가-힣]+/g, " ") + " ");
+  const short = t => /^[a-z0-9]+$/.test(t) && t.length < 5; 
+  const one = qs.filter(t => /^[가-힣]$/.test(t)); 
+   
+  const lat = t => /^[a-z0-9][a-z0-9 .\-]*$/i.test(t), lw = t => " " + t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const hit = OURM.filter((o, i) => ts.some(t => short(t) ? OURW[i].includes(" " + t + " ") : lat(t) ? OURW[i].includes(lw(t)) : OURN[i].includes(t)) || one.some(t => OURW[i].includes(" " + t)));
+  return hit.sort((a, b) => (a.end - b.end) || (b.imp - a.imp) || a.name.localeCompare(b.name));
+}
+
+const RDB = window.RDB || null; let RDBN = null, RDBW = null;
+ 
+function rdbMatch(qs, q0) {
+  if (!RDB) return [];
+  const c = String(q0 || "").trim().toUpperCase();
+  if (/^K?\d{8}$/.test(c)) return RDB.rows.filter(r => r[0].toUpperCase() === c || r[1] === c.replace(/^K/, ""));
+  if (!RDBN) RDBN = RDB.rows.map(r => norm(r[3] + "|" + r[4]));
+  if (!RDBW) RDBW = RDB.rows.map(r => " " + (r[3] + " " + r[4]).toLowerCase().replace(/[^a-z0-9가-힣]+/g, " ") + " ");
+  const ts = qs.filter(t => t.length >= 2), one = qs.filter(t => /^[가-힣]$/.test(t));
+  const short = t => /^[a-z0-9]+$/.test(t) && t.length < 5, lat = t => /^[a-z0-9][a-z0-9 .\-]*$/i.test(t), lw = t => " " + t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const hit = RDB.rows.filter((r, i) => ts.some(t => short(t) ? RDBW[i].includes(" " + t + " ") : lat(t) ? RDBW[i].includes(lw(t)) : RDBN[i].includes(t)) || one.some(t => RDBW[i].includes(" " + t)));
+  return hit.sort((a, b) => String(b[24] || "").localeCompare(String(a[24] || "")) || a[3].localeCompare(b[3]));  
+}
+const rdbSame = (a, b) => { a = norm(a); b = norm(b); return !!a && !!b && (a === b || (Math.min(a.length, b.length) >= 5 && (a.includes(b) || b.includes(a)))); };
+const rdbBlack = n => RDB && n ? RDB.black.filter(x => rdbSame(x[1], n)) : [];
+const rdbCo = n => n ? `<button class="rdbco" data-rdbco="${esc(n)}" title="연락처 보기">${esc(n)}</button>${rdbBlack(n).length ? '<span class="rdbbl" title="원료DB 블랙리스트에 있는 업체">주의</span>' : ""}` : "—";
+const rdbAt = w => { if (!RDB || !window.SUPM || SUPM.src !== "rdb" || !w) return ""; const n = String(Array.isArray(w) ? w[0] : w).split("\n")[0].split(" · ")[0].replace(/\s*\([^)]*\)\s*$/, "").trim();   return n ? ` data-rdbco="${esc(n)}" style="cursor:pointer"` : ""; };  
+const rdbCp = v => v ? `<span class="rdbcp" data-cp="${esc(v)}" title="누르면 복사">${esc(v)}</span>` : "";  
+const RDBTH = '<th>K코드</th><th>원료명(국문)</th><th>단가</th><th>Incoterms</th><th>MOQ</th><th class="rdbsort" data-rdbsort title="누르면 최신순 ↔ 오래된순">견적일 <span>▼</span></th><th>공급사</th><th>제조사</th>';
+const rdbTr = (r, co) => `<tr data-d="${esc(r[24] || "")}"><td class="code">${r[0] ? rdbCp(r[0]) : "—"}${r[1] ? `<div class="rdbsap">SAP ${rdbCp(r[1])}</div>` : ""}</td><td><b>${esc(r[3])}</b>${r[6] ? `<div class="rdben">${esc(r[6])}</div>` : ""}</td><td>${r[22] ? `${esc(r[21] || "")} ${esc(r[22])}` : "—"}</td><td>${esc(r[23] || "—")}</td><td>${esc(r[9] || "—")}</td><td>${esc(r[24] || "—")}</td><td>${co(r[12])}</td><td>${co(r[13])}</td></tr>`;
+const rdbLine = (q, q0) => { if (!RDB) return ""; const L = rdbMatch(expand(q), q0 || q); if (!L.length) return ""; const MAX = 150, sups = new Set(L.map(r => r[12]).filter(Boolean));
+  return `<details class="ourl rdb" data-k="${esc(q)}"${OURL_OPEN === q ? " open" : ""}><summary>${ic("database")}<b>원료DB ${L.length.toLocaleString()}건 · 공급사 ${sups.size}곳</b><span class="ois">${[...new Set(L.map(r => r[0]).filter(Boolean))].slice(0, 12).map(k => `<span class="mcode">${esc(k)}</span>`).join("")}</span><span class="oiv">자세히 ${ic("chevron-down")}</span></summary>
+    <div class="rdbsub">${TT("rdb_src", "원료DB · ")}${esc(RDB.asOf)} 저장본 · 업체명을 누르면 연락처</div><div class="tw"><table class="t ourt rdbt"><thead><tr>${RDBTH}</tr></thead><tbody>${L.slice(0, MAX).map(r => rdbTr(r, rdbCo)).join("")}</tbody></table></div>${L.length > MAX ? `<div class="note gray" style="margin-top:6px">앞 ${MAX}건만 보여요. 원료명을 더 자세히 넣어 보세요.</div>` : ""}</details>`; };
+let rdbD = null;
+function rdbContact(name) {
+  const mine = RDB.rows.filter(r => rdbSame(r[12], name) || rdbSame(r[13], name)), ppl = new Map();
+  const mine2 = [...mine].sort((a, b) => String(b[24] || "").localeCompare(String(a[24] || "")));  
+  for (const r of mine2) if (rdbSame(r[12], name) && (r[14] || r[15] || r[16])) { const em = String(r[16] || "").replace(/[<>\s]/g, "").toLowerCase(), k = em || String(r[14]).toLowerCase(); const x = ppl.get(k) || { pic: r[14], tel: r[15], mail: em, own: new Set(), mats: new Set() }; if (String(r[14]).length > String(x.pic).length) x.pic = r[14]; if (!x.tel && r[15]) x.tel = r[15]; if (r[18]) x.own.add(r[18]); x.mats.add(r[3]); if (!x.d) x.d = r[24]; ppl.set(k, x); }
+  const pfM = RDB.prof.filter(p => rdbSame(p[0], name)), pfV = RDB.prof.filter(p => !rdbSame(p[0], name) && rdbSame(p[10], name)), pf = [...pfM, ...pfV], bl = rdbBlack(name), mats = [...new Set(mine.map(r => r[3]))];
+  const mail = m => m ? `${rdbCp(m)} <a href="mailto:${esc(m)}" title="메일 쓰기">✉</a>` : "", line = (a, b, c) => [a ? esc(a) : "", rdbCp(b), mail(c)].filter(Boolean).join(" · ") || "—";
+  const h = `<div class="rdbdh"><b>${esc(name)}</b><button class="abtn" data-x>닫기</button></div>
+    ${bl.map(x => `<div class="note red" style="margin:8px 0">${ic("alert-triangle")}<div><b>블랙리스트</b> · ${esc(x[2])} ${x[3] ? "(" + esc(x[3]) + ")" : ""}<br>${esc(x[4])}<br>${esc(x[5])}</div></div>`).join("")}
+    ${ppl.size ? (() => { const x = [...ppl.values()][0]; return `<h4>최근 컨택 포인트</h4><div class="rdbp"><div>${line(x.pic, x.tel, x.mail)}</div><small>${x.d ? "최근 견적 " + esc(x.d) + " · " : ""}${x.own.size ? TT("rdb_owner", "담당 ") + esc([...x.own][0]) : ""}</small></div>`; })() : ""}
+    ${!ppl.size && pfV.length ? (() => { const vc = new Map(); for (const p of pfV) { const em = String(p[15] || "").replace(/[<>\s]/g, "").toLowerCase(), k = em || String(p[13]).toLowerCase(); if (k && !vc.has(k)) vc.set(k, [p[13], p[14], em]); } return `<h4>공급사로 등록된 업체 프로파일 · ${esc(pfV[0][9] || "")}</h4><div class="rdbp">${[...vc.values()].map(v => `<div>${line(...v)}</div>`).join("") || "<div>—</div>"}<small>대리하는 제조사 ${pfV.length}곳: ${esc(pfV.map(p => p[0] + (p[1] ? " (" + p[1] + ")" : "")).join(", "))}</small></div>`; })() : ""}
+    ${(ppl.size ? [] : pfM).map(p => `<h4>업체 프로파일 ${p[9] ? "· " + esc(p[9]) : ""}</h4><div class="rdbp"><div><b>제조사</b> ${esc(p[0] || "—")}${p[1] ? " (" + esc(p[1]) + ")" : ""}${p[3] ? " · 브랜드 " + esc(p[3]) : ""}</div><div>${line(p[5], p[6], p[7])}</div>${p[10] ? `<div style="margin-top:4px"><b>공급사</b> ${esc(p[10])}${p[11] ? " · 독점 " + esc(p[11]) : ""}</div><div>${line(p[13], p[14], p[15])}</div>` : ""}${p[4] ? `<small>${esc(p[4])}</small>` : ""}${p[8] ? `<small>전시회 ${esc(p[8])}</small>` : ""}</div>`).join("")}
+    ${!ppl.size && !pf.length ? '<div class="none">원료DB에 연락처가 없어요.</div>' : ""}
+    <h4>원료DB의 이 업체 원료 ${mine2.length}건 (${mats.length}종)</h4><div class="tw rdbdt"><table class="t ourt rdbt"><thead><tr>${RDBTH}</tr></thead><tbody>${mine2.map(r => rdbTr(r, n => n ? esc(n) : "—")).join("")}</tbody></table></div>
+    <small style="display:block;margin-top:10px;color:var(--ink-3)">${TT("rdb_src", "원료DB · ")}${esc(RDB.asOf)} 저장본</small>`;
+  if (!rdbD) { rdbD = document.createElement("dialog"); rdbD.className = "rdbdlg"; document.body.appendChild(rdbD); rdbD.addEventListener("click", e => { if (e.target === rdbD || (e.target.closest && e.target.closest("[data-x]"))) rdbD.close(); }); }
+  rdbD.innerHTML = h; rdbD.showModal();
+}
+document.addEventListener("click", e => { const c = e.target.closest && e.target.closest("[data-cp]"); if (c) { e.preventDefault(); e.stopPropagation(); copyText(c.dataset.cp); c.classList.add("ok"); setTimeout(() => c.classList.remove("ok"), 1000); return; }
+  const th = e.target.closest && e.target.closest("[data-rdbsort]"); if (th) { e.preventDefault(); e.stopPropagation(); const tb = th.closest("table").tBodies[0], up = th.dataset.up !== "1"; th.dataset.up = up ? "1" : ""; th.querySelector("span").textContent = up ? "▲" : "▼"; [...tb.rows].sort((x, y) => up ? (x.dataset.d || "9999").localeCompare(y.dataset.d || "9999") : (y.dataset.d || "").localeCompare(x.dataset.d || "")).forEach(tr => tb.appendChild(tr)); return; } }, true);
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-rdbco]"); if (!b || !RDB) return; e.preventDefault(); e.stopPropagation(); rdbContact(b.dataset.rdbco); }, true);
+
+const FOOD_GJ = () => { const r = I && I.related ? I.related.find(x => x.key === "식품공전" && x.stage === "시행중") : null; return r ? `제${r.no}호` : ""; };
+
+const MODW = /^(유기농|유기|발효|동결건조|건조|볶은|국산|국내산|흑|적|백|청|황)\s*/;
+const inFood = A => A.L.a1.length || A.L.a2.length || A.L.a3.length;
+
+const _AMC = new Map();
+function analyzeMat(q) { const k = String(q == null ? "" : q); let a = _AMC.get(k); if (!a) { a = analyzeMat0c(q); if (_AMC.size > 400) _AMC.clear(); _AMC.set(k, a); } return a; }
+function analyzeMat0c(q) {
+  
+  if (/[가-힣]/.test(q || "") && /\s/.test(String(q).trim())) { const B = { ...analyzeMat(String(q).replace(/\s+/g, "")) }; B.q = q; return B; }
+  const A = analyzeMat1(q); if (inFood(A) || A.hf[0] === "bad") return A;
+  
+  const m = String(q).trim().match(MODW), cands = [];
+  if (m && String(q).trim().length - m[0].length >= 2) cands.push(String(q).trim().slice(m[0].length));
+  const up = upperOf(A.base || q); if (up && norm(up) !== norm(q)) cands.push(up);
+  for (const c of cands) { const B = analyzeMat1(c); if (!inFood(B)) continue;
+    A.food = [B.food[0], B.food[1], B.food[2], `${B.food[3]} · ${c} 기준 — 사용 부위·형태 확인`]; A.L = B.L; A.base = A.base || c;
+    if (A.hf[0] === "mute" && B.hf[0] !== "mute") { A.hf = B.hf; A.g3 = B.g3; A.ind = B.ind; }
+    A.qs = [...new Set([...A.qs, ...B.qs])]; if (!A.ours.length) A.ours = B.ours; break; }
+  return A;
+}
+
+const PARTS = [["껍질", /껍질|과피|수피|근피|피$/, /껍질|과피|수피|근피|피\b|피,|피$|외피/], ["씨", /씨|종자/, /씨|종자|종실|인$/], ["잎", /잎/, /잎|엽/], ["뿌리", /뿌리/, /뿌리|근$|근,|근경/], ["줄기", /줄기/, /줄기|경$|가지/], ["꽃", /꽃(?!가루)/, /꽃|화$/], ["열매", /열매|과실|과육/, /열매|과실|과육|과$/]];
+const PROCW = /(추출물|추출분말|추출액|농축액|농축분말|농축|분말|가루|오일|유$|엑기스|정제|건조|발효|동결건조|파우더|즙)+$/;
+
+
+const lines = t => esc(String(t || "").replace(/\s*\(영문\)[\s\S]*$/, "").replace(/^\(국문\)\s*/, "")).replace(/\n/g, "<br>");
+function indDet(x) {
+  const rows = [["기능성", x.f], ["일일섭취량", x.d], ["섭취 시 주의사항", x.c]].filter(r => r[1] && String(r[1]).trim());
+  if (!rows.length) return `<div style="font-size:12px;color:var(--ink-3);margin:-2px 0 4px">${esc(x.n)}</div>`;
+  return `<details class="upd" style="margin:-2px 0 6px"><summary style="font-size:12px;color:var(--ink-3)">${esc(x.n)} — 인정 내용 펼치기</summary><div style="font-size:12.5px;margin:4px 0 2px">${rows.map(([k, t]) => `<div style="margin:3px 0"><b>${k}</b> · ${lines(t)}</div>`).join("")}</div></details>`;
+}
+function peDet(A) {
+  if (!A.pe.length) return `<div class="sxl"><span>잔류농약 기준</span><span>식품 일반 기준</span></div><div style="font-size:12px;color:var(--ink-3);margin:-2px 0 4px">원료별 기준이 없는 농약은 0.01 mg/kg 이하(PLS)</div>`;
+  const foods = [...new Set(A.pe.map(r => r.food))], id = "pe" + Math.random().toString(36).slice(2, 8);
+  const rows = A.pe.slice().sort((a, b) => a.ko.localeCompare(b.ko, "ko"));
+  return `<details class="upd" style="margin:2px 0 4px"><summary><span style="display:inline-flex;justify-content:space-between;width:calc(100% - 18px)"><span>잔류농약 기준</span><span>원료별 ${rows.length}종 펼치기</span></span></summary>
+    <div style="margin:6px 0"><input class="sel sm" style="width:100%" placeholder="농약명 찾기 (한글·영문)" oninput="const v=this.value.trim().toLowerCase();this.parentNode.nextElementSibling.querySelectorAll('tbody tr').forEach(t=>t.style.display=!v||t.textContent.toLowerCase().includes(v)?'':'none')"></div>
+    <div class="tw" style="max-height:260px;overflow:auto"><table class="t"><thead><tr>${foods.length > 1 ? "<th>식품</th>" : ""}<th>농약</th><th>기준 (mg/kg)</th></tr></thead><tbody>${rows.map(r => `<tr>${foods.length > 1 ? `<td class="sm">${esc(r.food)}</td>` : ""}<td>${esc(r.ko)} <span class="sm" style="color:var(--ink-3)">${esc(r.en || "")}</span></td><td><b>${esc(r.v)}</b></td></tr>`).join("")}</tbody></table></div>
+    <div style="font-size:12px;color:var(--ink-3);margin-top:4px">식품공전 잔류허용기준 · ${esc(foods.join(", "))} 기준 · 표에 없는 농약은 0.01 mg/kg 이하(PLS)</div></details>`;
+}
+function addInline(list) {
+  const L = list.slice(0, 4);
+  return `<details class="acc" style="margin:10px 0 2px"><summary>${ic("flask")}식품첨가물공전 — 성분규격·사용기준 펼치기 <small>${L.map(x => esc(String(x.n).split(/\s+[A-Z]|\*/)[0])).join(" · ")}${list.length > 4 ? ` 외 ${list.length - 4}` : ""}</small></summary><div class="in">
+    ${L.map(x => `<div style="padding:8px 0;border-bottom:1px dashed var(--line,#e5e7eb)"><div style="font-weight:700">${esc(String(x.n).replace(/\*+/g, ""))} <span class="tag gray">${esc(x.cat || "")}</span>${x.p ? ` <span class="tag blue">${esc(x.p)}</span>` : ""}${x.ins ? ` <span class="sm" style="color:var(--ink-3)">INS ${esc(x.ins)}</span>` : ""}</div>
+      ${x.def ? `<div class="r" style="margin-top:4px"><div class="k" style="font-size:12.5px;color:var(--ink-3)">정의${copyBtn(x.def)}</div><div class="v" style="font-size:13px">${esc(x.def)}</div></div>` : ""}
+      ${x.use ? `<div class="r" style="margin-top:4px"><div class="k" style="font-size:12.5px;color:var(--ink-3)">사용기준${copyBtn(x.use)}</div><div class="v" style="font-size:13px;white-space:pre-wrap">${esc(x.use)}</div></div>` : ""}</div>`).join("")}
+    <div style="font-size:12.5px;color:var(--ink-3);margin-top:6px">「식품첨가물의 기준 및 규격」 · <a data-go="add" data-q="${esc(String(L[0].n).split(/\s+[A-Z]|\*/)[0])}">첨가물 사용기준 화면에서 보기</a></div></div></details>`;
+}
+function gjInline(x) {
+  const d = GJ[x.i]; if (!d) return "";
+  const rows = [["기능성분(지표성분) 함량", x.content], ["규격 · 원료성 제품", x.spraw], ["규격 · 최종제품", x.spfin], ["기능성", x.func], ["일일섭취량", x.intake], ["섭취 시 주의사항", x.caution]].filter(r => r[1]);
+  return `<details class="acc" style="margin:10px 0 2px"><summary>${ic("book")}건기식 공전 제3. ${esc(x.code)} ${esc(x.name)} — 조항 원문 펼치기 <small>기능성분·규격·섭취량·제조기준·시험법</small></summary><div class="in">
+    ${x.delay ? `<div class="note warn" style="margin-bottom:10px">${ic("calendar-event")}<div><b>시행 전 개정 있음</b> — ${esc(x.delay.no)} 부칙: ${esc(x.delay.when)}</div></div>` : ""}
+    <div class="rows">${rows.map(([k, t]) => `<div class="r"><div class="k">${esc(k)}${copyBtn(t)}</div><div class="v">${esc(t)}</div></div>`).join("")}</div>
+    ${blocksOf(d.x).filter(b => b.t).map(b => `<details class="acc" ${b.t === "규격" ? "open" : ""}><summary>${esc(b.t)}</summary><div class="in law">${lawHtml(b.ls, "")}</div></details>`).join("")}
+    <div style="font-size:12.5px;color:var(--ink-3);margin-top:6px">「건강기능식품의 기준 및 규격」 ${esc(GJNO)} · <a data-go="spec" data-q="${esc(x.name)}">원료 기준/규격 화면에서 보기</a></div></div></details>`;
+}
+function basisOf(A, q) {
+  const LN = { a1: "식품공전 [별표 1]", a2: "식품공전 [별표 2]", a3: "식품공전 [별표 3]" };
+  const key = (A.base || q), nk = norm(key);
+  
+  let row = null; const all = []; const want = [nk, nk + "나무"];
+  for (const id of ["a1", "a2", "a3"]) for (const x of (A.L[id] || [])) { all.push([x, id]); const toks = [x.name, x.aliases].join(",").split(/[,;/()（）|]/).map(norm).filter(Boolean); if (!row && want.some(w => toks.includes(w))) row = Object.assign({ _l: LN[id] }, x); }
+  if (!row && all.length === 1) row = Object.assign({ _l: LN[all[0][1]] }, all[0][0]);
+  const qq0 = String(q).replace(/\s+/g, "").replace(PROCW, "");
+  if (!row && !basisOf._in) { const stem = qq0.replace(/(껍질|과피|수피|근피|피|씨앗|씨|종자|잎|뿌리|줄기|꽃|열매|과실|과육)$/, ""); if (stem && stem !== qq0 && stem.length >= 1) { basisOf._in = 1; try { const A2 = Object.assign({}, analyzeMat(stem)); A2.base = A2.base || stem; const B2 = basisOf(A2, q); if (B2.line) return B2; } finally { basisOf._in = 0; } } }
+  if (!row) return { line: "", warn: "" };
+  const cl = s => { s = String(s || "").trim(); return s === "-" ? "" : s; };
+  const part = cl(row.part), cond = cl(row.condition), lat = cl(row.latin), partT = part.replace(/\([^)]*제외[^)]*\)/g, "");
+  const line = `${row._l} · <b>${esc(row.name)}</b>${lat ? ` <i>${esc(lat.slice(0, 60))}</i>` : ""}${part ? ` · 사용 부위: <b>${esc(part)}</b>` : ""}${cond ? ` · 조건: ${esc(cond.slice(0, 80))}` : ""}`;
+  let warn = "";
+  const qq = qq0;
+  if (part && !/전체|전초|모든|지상부|모두/.test(part)) for (const [nm, qre, pre] of PARTS) { if (qre.test(qq) && !qre.test(norm(row.name)) && !pre.test(partT)) { warn = `목록의 사용 부위는 <b>${esc(part)}</b>이에요. 찾은 이름의 <b>${nm}</b> 부위는 목록에 없어서 쓸 수 있는지 확인이 필요해요.`; break; } }
+  return { line, warn };
+}
+function analyzeMat1(q) {
+  const A0 = analyzeMat0(q); const nothing = !A0.g3.length && !A0.ind.length && !Object.values(A0.L).some(x => x.length);
+  const up = upperOf(q); if (!up || norm(up) === norm(q)) return A0;
+  if (nothing) { const A1 = analyzeMat0(up); A1.q = q; A1.base = up; A1.qs = [...new Set([...A0.qs, ...A1.qs])]; return A1; }
+  
+  if (A0.hf[0] === "mute") { const A1 = analyzeMat0(up); if (A1.hf[0] !== "mute") { A0.hf = A1.hf; A0.g3 = A1.g3; A0.ind = A1.ind; A0.base = up; if (!A0.pe.length) A0.pe = A1.pe; } }
+  return A0;
+}
+function analyzeMat0(q) {
+  const qs = expand(q), key = r => [r.name, r.aliases, r.latin].map(dash).join("|");
+  
+  const tk = r => String(key(r) || "").split(/[|,;/()（）]/).map(norm).filter(Boolean), q0 = qs[0];
+  const der = new Set(); M.forEach(r => { const t = tk(r); if (t.includes(q0)) t.forEach(x => x !== q0 && der.add(x)); });
+  const qx = qs.filter(t => t === q0 || !der.has(t)), lhit = r => matchW(qx, key(r));
+   
+  const exh = r => tk(r).some(t => qx.includes(t)), L0 = LISTDEF.map(d => [d.id, M.filter(r => d.pred(r) && exh(r))]), anyEx = L0.some(([, a]) => a.length);
+  const L = Object.fromEntries(anyEx ? L0 : LISTDEF.map(d => [d.id, M.filter(r => d.pred(r) && lhit(r))]));
+  const g3 = ITEMS.filter(x => matchW(qs, x.name)), ind = INDIV.filter(r => matchW(qs, r.n)), add = ADD.items.filter(r => matchW(qs, r.n));
+  const pe = PEST.filter(r => matchW(qs, r.food));
+  const food0 = L.a1.length ? ["ok", "circle-check", "식품원료 등재", "식품공전 [별표 1] 식품에 사용할 수 있는 원료"] : L.a2.length ? ["warn", "alert-circle", "제한적 사용 원료", "식품공전 [별표 2] — 사용부위·사용조건 확인"] : L.a3.length ? ["ok", "circle-check", "식품원료 등재", "식품공전 [별표 3] 한시적 기준 전환 원료"] : add.length ? ["info", "flask", "식품첨가물 품목", "식품원료 목록 미등재 · 식품첨가물공전 품목"] : FOODTYPE.test(norm(qs[0] || "")) ? ["ok", "bowl", "식품 (식품유형)", "당류·소금·유가공품 등 식품 자체 — 원료 목록 대상 아님, 식품공전 식품유형 기준"] : (g3.length || ind.length) ? ["mute", "circle-minus", "식품원료 목록에 없음", "건강기능식품 원료로만 등재 — 일반식품 원료 사용은 별도 확인"] : ["mute", "circle-minus", "목록 미등재", "식품공전 [별표 1~3]에 없음 — 원칙적으로 식품원료 사용 불가"];
+   
+  const food = !anyEx && FOODTYPE.test(norm(qs[0] || "")) ? ["ok", "bowl", "식품 (식품유형)", "원료 목록 대상 아님 — 식품공전 식품유형 기준"] : !anyEx && ["a1", "a2", "a3"].some(k => L[k].length) ? ["warn", "alert-circle", "같은 이름 없음", "비슷한 이름: " + [...L.a1, ...L.a2, ...L.a3].slice(0, 4).map(r => r.name).join(", ") + " — 원료명 확인 필요"] : food0;
+  
+  const toksOf = r => key(r).split(/[|,;/()（）]/).map(norm).filter(Boolean), g5x = L.g5.filter(r => toksOf(r).some(k => qs.includes(k)));
+  const hf = g5x.length ? ["bad", "ban", "제조 사용 불가 원료", `건기식 공전 [별표 5] ${g5x[0].name}`] : g3.length ? ["ok", "circle-check", "고시형 원료", `건기식 공전 제3. ${g3[0].code} — 기준·규격 준수 시 사용`] : ind.length ? ["warn", "lock", "개별인정형 원료", "인정받은 업체·규격에 한함 — 그 외는 별도 인정 필요"] : L.g5.length ? ["warn", "alert-circle", "부위·종 확인 필요", `건기식 공전 [별표 5]에 비슷한 이름(${L.g5.slice(0, 2).map(r => r.name).join(", ")})이 사용 불가로 있음`] : ["mute", "circle-minus", "인정 이력 없음", "고시형·개별인정·[별표 5] 목록에 없음"];
+  return { q, qs, L, g3, ind, add, pe, food, hf, ours: ourMatch(qs) };
+}
+
+const getBasket = () => getJ("pg_basket", []);
+const inBasket = q => getBasket().includes(q);
+const getBT = () => getJ("pg_bterms", {});
+const termsOf = q => { const m = getBT(); return Array.isArray(m[q]) && m[q].length ? m[q] : expand(q); };
+function setTerms(q, ts) { const m = getBT(); if (ts) m[q] = ts; else delete m[q]; store.set("pg_bterms", JSON.stringify(m)); }
+function toggleBasket(q, ts) { const b = getBasket(); if (inBasket(q)) { store.set("pg_basket", JSON.stringify(b.filter(x => x !== q))); setTerms(q, null); } else { store.set("pg_basket", JSON.stringify([...b, q].slice(-30))); setTerms(q, ts || expand(q)); } }
+const basketLabel = q => inBasket(q) ? `${ic("check")}담김` : `${ic("basket-plus")}원료 담기`;
+const basketBtn = q => "";  
+const pLoad = fn => new Promise(res => fn(res));
+async function exportBasket(btn) {
+  const qs0 = getBasket(); if (!qs0.length) return;
+  const o = btn ? btn.innerHTML : ""; if (btn) { btn.disabled = true; btn.innerHTML = `${ic("loader-2")}만드는 중…`; }
+  try {
+    await pLoad(loadProd); await pLoad(loadImh);
+    if (!PRODN) PRODN = PRODR.map(r => ({ raw: norm(r.raw), n: norm(r.n), co: norm(r.co) }));
+    if (!IMHN) IMHN = IMHR.map(r => ({ a: norm(`${r.itm}|${r.ko}|${r.en}|${r.raw}`), b: norm(`${r.mc}|${r.xc}|${r.mf}|${r.im}`) }));
+    const S = { sum: [], list: [], spec: [], ind: [], add: [], pest: [], prod: [], dom: [], imh: [], ours: [] };
+    
+    let domYs = []; if (await loadDomYears([])) { const now = new Date().getFullYear(); domYs = (DOMIDX.rawYears || []).filter(y => +y > now - 3); await loadDomYears(domYs); await loadDomRaw(domYs); }
+    const LN = { a1: "식품공전 [별표 1]", a2: "식품공전 [별표 2]", a3: "식품공전 [별표 3]", g5: "건기식 공전 [별표 5] (제조 사용 불가)", fl: "식품첨가물공전 [표 1] 천연향료 기원물질" };
+    for (const q of qs0) {
+      const A = analyzeMat(q), T = termsOf(q); 
+      const prod = []; for (let i = 0; i < PRODR.length && prod.length < 300; i++) if (hitAny(PRODN[i].raw, T)) prod.push(PRODR[i]);
+      let prodN = 0; for (let i = 0; i < PRODR.length; i++) if (hitAny(PRODN[i].raw, T)) prodN++;
+      const imh = []; for (let i = 0; i < IMHR.length; i++) if (IMHR[i].rw && hitAny(IMHN[i].a, T)) imh.push(IMHR[i]);
+      const dom = []; let domN = 0; for (const y of domYs) { const D = DOMY[y]; if (!D || !D.RN) continue; for (let i = 0; i < D.length; i++) if (hitAny(D.N[i].n, T) || hitAny(D.RN[i], T)) { domN++; if (dom.length < 300) dom.push(Object.assign({ raw: D.raw[i] }, D[i])); } }
+      dom.sort((a, b) => b.dt.localeCompare(a.dt)); dom.forEach(r => S.dom.push([q, fmtDate(r.dt), r.n, r.co, r.t, r.no, r.raw]));
+      S.sum.push([q + (A.base ? ` (판단: ${A.base})` : ""), T.map(t => DISP.get(t) || t).join(", "), A.food[2], A.food[3], A.hf[2], A.hf[3], A.g3.map(x => `${x.code} ${x.name}`).join(", "), A.ind.length, A.add.length, A.pe.length, prodN, domN, imh.length, A.ours.length]);
+      for (const id of Object.keys(LN)) A.L[id].forEach(r => S.list.push([q, LN[id], r.name, dash(r.aliases), dash(r.latin), dash(r.part), dash(r.condition), r.id]));
+      A.g3.forEach(x => S.spec.push([q, x.code, x.name, x.kind, x.content, x.spraw, x.spfin, x.intake, x.func, x.caution, x.delay ? `${x.delay.no} ${x.delay.when}` : ""]));
+      A.ind.forEach(r => S.ind.push([q, r.n, r.no, r.co || "", r.f || "", r.d || ""]));
+      A.add.forEach(r => S.add.push([q, r.n.replace(/\*+/g, ""), r.cat, r.p || "", r.ins || "", r.use]));
+      A.pe.forEach(r => S.pest.push([q, r.food, r.ko, r.en, r.v]));
+      prod.forEach(r => S.prod.push([q, r.n, r.co, fmtDate(r.dt), r.shp, r.no, r.raw, r.f]));
+      imh.slice(0, 500).forEach(r => S.imh.push([q, fmtDate(r.dt), r.k, r.itm, r.ko, r.en, r.mc, r.xc, r.mf, r.im, r.n]));
+      A.ours.forEach(m => S.ours.push([q, m.code, m.name, m.co, m.imp ? "수입원료" : "내자원료", m.end ? "단종확정" : ""]));
+    }
+    const src = `${I ? `「건강기능식품의 기준 및 규격」 ${GJNO} · 「식품의 기준 및 규격」 ${FOOD_GJ()} · 식약처 API ${I.apiFetched}` : ""}`;
+    const blob = makeXlsx([
+      { name: "요약", head: ["원료(검색어)", "같이 찾은 이름", "식품원료", "식품원료 근거", "건기식 원료", "건기식 근거", "고시형 원료", "개별인정 건수", "식품첨가물 품목 수", "잔류농약 기준 수", "건기식 신고 제품 수", "국내식품 보고 제품 수(최근 3년)", "수입 실적 수", "우리 자재 수"], rows: [...S.sum, [], ["출처", src], ["안내", "목록 등재 여부를 보여 주는 자료이며, 최종 판단은 국가법령정보센터·식품안전나라 원문을 확인"]] },
+      { name: "사용가부 목록", head: ["원료(검색어)", "목록", "명칭", "이명", "학명", "사용부위", "사용조건", "고유번호"], rows: S.list },
+      { name: "고시형 규격", head: ["원료(검색어)", "코드", "원료명", "구분", "기능성분(지표성분) 함량", "규격(원료성 제품)", "규격(최종제품)", "일일섭취량", "기능성", "섭취 시 주의사항", "시행 예정 개정"], rows: S.spec },
+      { name: "개별인정", head: ["원료(검색어)", "원료명", "인정번호", "업체", "기능성", "섭취량"], rows: S.ind },
+      { name: "식품첨가물", head: ["원료(검색어)", "품목명", "구분", "주용도", "INS/CAS", "사용기준"], rows: S.add },
+      { name: "잔류농약", head: ["원료(검색어)", "식품명", "농약명", "영문명", "기준(mg/kg)"], rows: S.pest },
+      { name: "건기식 신고 제품", head: ["원료(검색어)", "제품명", "업체", "신고일", "제형", "품목제조신고번호", "원재료", "기능성"], rows: S.prod },
+      { name: "국내식품 보고 제품", head: ["원료(검색어)", "보고일", "제품명", "업체", "식품유형", "품목보고번호", "원재료"], rows: S.dom },
+      { name: "수입 실적", head: ["원료(검색어)", "최근 처리일", "구분", "품목", "제품명", "영문명", "제조국", "수출국", "해외제조사", "수입사", "신고 건수"], rows: S.imh },
+      ...(OURM.length ? [{ name: "우리 자재", head: ["원료(검색어)", "자재코드", "자재명", "원산국", "구매그룹", "상태"], rows: S.ours }] : [])
+    ]);
+    saveBlob(`원료조회_${qs0.length}종_${localYMD()}.xlsx`, blob);
+  } finally { if (btn) { btn.disabled = false; btn.innerHTML = o; } }
+}
+function vBasket(v) { v.innerHTML = head(modOf("bk")) + `<div class="panel" id="bkv"></div>`; basketView($("#bkv")); }
+function basketView(box) {
+  const b = getBasket();
+  if (!b.length) { box.innerHTML = `<div class="note gray">${ic("bulb")}<div><b>원료 등재 확인 · 제품 사례 · 국내식품 검색 · 수입 정보</b>에서 찾은 뒤 결과 위의 <b>${ic("basket-plus")}원료 담기</b>를 누르면 여기에 모여요(최대 30종). 모아 둔 원료는 사용가부·기준규격·잔류농약·첨가물·건기식 신고 제품·국내식품 보고 제품·수입 실적${OURM.length ? "·우리 자재" : ""}를 <b>엑셀 한 파일(시트별)</b>로 받을 수 있어요.</div></div>`; return; }
+  box.innerHTML = `<div class="rhead"><b>담아 둔 원료</b><span>이 PC 브라우저에만 저장돼요</span><button class="xbtn" id="bxl">${ic("file-spreadsheet")}엑셀 한 파일로 받기</button><button class="xbtn" id="bclr">${ic("trash")}모두 빼기</button></div>
+    <div class="items" style="margin-top:12px">${b.map(q => { const A = analyzeMat(q); return `<div class="item"><div class="h"><button class="lnk3" data-go="mat" data-q="${esc(q)}">${esc(q)}</button><span class="tag ${{ ok: "green", warn: "amber", bad: "red", info: "blue", mute: "gray" }[A.food[0]]}">${esc(A.food[2])}</span><span class="tag ${{ ok: "green", warn: "amber", bad: "red", info: "blue", mute: "gray" }[A.hf[0]]}">${esc(A.hf[2])}</span><button class="bx" data-unbasket="${esc(q)}" title="빼기">${ic("x")}</button></div><dl>${A.g3.length ? `<dt>고시형</dt><dd>${esc(A.g3.map(x => x.code + " " + x.name).join(", "))}</dd>` : ""}<dt>잔류농약</dt><dd>${A.pe.length}건</dd>${OURM.length ? `<dt>우리 자재</dt><dd>${A.ours.length}건</dd>` : ""}</dl></div>`; }).join("")}</div>
+    <div style="font-size:12.5px;color:var(--ink-3);margin-top:10px">엑셀 시트: 요약 · 사용가부 목록 · 고시형 규격 · 개별인정 · 식품첨가물 · 잔류농약 · 건기식 신고 제품 · 국내식품 보고 제품(원재료, 최근 3년) · 수입 실적${OURM.length ? " · 우리 자재" : ""}</div>`;
+  box.querySelectorAll(".item").forEach((it, i) => { const q = b[i]; if (!q) return; const all = expand(q), on = new Set(termsOf(q)); const d = document.createElement("div"); d.className = "tchips"; d.innerHTML = `<span class="k">같이 찾을 이름</span>` + all.map(t => `<button data-t="${esc(t)}" class="${on.has(t) ? "on" : ""}">${esc(t === norm(q) ? q : (DISP.get(t) || t))}</button>`).join(""); d.querySelectorAll("button").forEach(x => x.onclick = () => { const cur = new Set(termsOf(q)); cur.has(x.dataset.t) ? cur.delete(x.dataset.t) : cur.add(x.dataset.t); if (!cur.size) cur.add(norm(q)); setTerms(q, [...cur]); x.classList.toggle("on", cur.has(x.dataset.t)); }); it.appendChild(d); });
+  $("#bxl").onclick = e => exportBasket(e.currentTarget);
+  $("#bclr").onclick = () => { store.set("pg_basket", "[]"); basketView(box); };
+  box.querySelectorAll("[data-unbasket]").forEach(x => x.onclick = () => { toggleBasket(x.dataset.unbasket); basketView(box); });
+}
+
+const LISTDEF = [
+  { id: "a1", name: "식품공전 [별표 1]", full: "식품에 사용할 수 있는 원료", c: "blue", pred: r => r.source === "식품원료(별표1)" },
+  { id: "a2", name: "식품공전 [별표 2]", full: "제한적으로 사용할 수 있는 원료", c: "amber", pred: r => r.source === "식품원료(별표2)" },
+  { id: "a3", name: "식품공전 [별표 3]", full: "한시적 기준에서 전환된 원료", c: "blue", pred: r => r.source === "식품원료(별표3)" },
+  { id: "g5", name: "건기식 [별표 5]", full: "건기식 제조에 사용할 수 없는 원료", c: "red", pred: r => /금지/.test(r.source) },
+  { id: "fl", name: "천연향료 기원물질", full: "식품첨가물공전 [표 1]", c: "violet", pred: r => /천연향료/.test(r.source) }
+];
+const recentLater = deb(q => { if ($("#mq") && $("#mq").value.trim() === q) pushRecent(q); }, 1500);
+ 
+const vline = (food, add, hf) => `<div class="vline">${[["식품원료", /첨가물/.test(food[2]) ? ["mute", "minus", "목록에 없음", "식품공전 [별표 1~3]에 없음"] : food], ["식품첨가물", add], ["건강기능식품", hf]].map(([k, x]) => `<div class="vl ${x[0]}"><div class="k">${k}</div><div class="v">${ic(x[1])}${esc(x[2])}</div><div class="w" title="${esc(x[3])}">${esc(x[3])}</div></div>`).join("")}</div>`;
+ 
+let SUGL = null; const sugList = () => SUGL || (SUGL = [
+  ...M.map(r => ({ n: r.name, a: [r.aliases, r.latin].map(dash).join(" "), t: /별표 2|제한/.test(r.source + r.status) ? "제한적" : /건강기능|별표 5/.test(r.source) ? "건기식 별표5" : /천연향료/.test(r.source) ? "향료 기원" : "식품원료" })),
+  ...ITEMS.map(x => ({ n: x.name, a: "", t: "고시형 " + x.code })),
+  ...ADD.items.map(r => ({ n: addNamesOf(r)[0], a: addNamesOf(r).slice(1).join(" "), t: "첨가물" })),
+  ...INDIV.map(r => ({ n: r.n.replace(/\(.*$/, "").trim(), a: r.n, t: "개별인정" }))].filter(x => x.n).map(x => ({ ...x, k: norm(x.n), ka: norm(x.a) })));
+function sugBind() { const el = $("#mq"), box = $("#msug"); if (!el || !box) return; let shown = false;
+  const draw = () => { const q = norm(el.value.trim()); if (q.length < 1 || document.activeElement !== el) { box.hidden = true; return; }
+    const L = sugList(), a = [], seen = new Set(); for (const pass of [x => x.k.startsWith(q), x => x.k.includes(q), x => x.ka.includes(q)]) { for (const x of L) { if (a.length >= 8) break; const id = x.n + "|" + x.t; if (!seen.has(id) && pass(x)) { seen.add(id); a.push(x); } } }
+    if (!a.length || a.some(x => x.k === q)) { box.hidden = true; return; }
+    box.innerHTML = a.map(x => `<button data-n="${esc(x.n)}"><b>${esc(x.n)}</b><span class="tag ${/고시형/.test(x.t) ? "green" : /첨가물|향료/.test(x.t) ? "violet" : /개별/.test(x.t) ? "amber" : /제한|별표5/.test(x.t) ? "orange" : "blue"}">${esc(x.t)}</span></button>`).join(""); box.hidden = false; };
+  el.addEventListener("input", draw); el.addEventListener("focus", draw); el.addEventListener("blur", () => setTimeout(() => box.hidden = true, 150));
+  el.addEventListener("keydown", e => { if (e.key === "Escape") box.hidden = true; });
+  box.addEventListener("mousedown", e => { const b = e.target.closest("button[data-n]"); if (!b) return; e.preventDefault(); el.value = b.dataset.n; box.hidden = true; el.dispatchEvent(new Event("input")); setTimeout(() => box.hidden = true, 0); }); }
+ 
+const MLROWS = [];
+function multiView() { const ta = $("#mlq"), out = $("#mlo"); let gen = 0;
+  const draw = () => { const my = ++gen; store.set("pg_mlq", ta.value); const L = [...new Set(ta.value.split(/[\n,，;]+/).map(s => s.replace(/^\s*[\d.)\-•·]+\s+/, "").trim()).filter(s => s.length >= 1))].slice(0, 300);
+    if (!L.length) { out.innerHTML = ""; return; }
+    out.innerHTML = `<div class="rhead"><b>${L.length}개 원료</b><span>원료명을 읽어 식품원료·첨가물·건기식 목록과 대조</span>${csvBtn("multi", { name: "여러원료_판정", head: ["입력", "읽은 원료명", "식품원료", "식품첨가물", "건강기능식품"], rows: MLROWS })}</div><div class="tw"><table class="t mlt"><thead><tr><th>입력</th><th>읽은 원료명</th><th>식품원료</th><th>식품첨가물</th><th>건강기능식품</th></tr></thead><tbody>${L.map((s, i) => `<tr data-i="${i}"><td title="${esc(s)}">${esc(s)}</td><td></td><td></td><td></td><td></td></tr>`).join("")}</tbody></table></div>`;
+    const rows = MLROWS; rows.length = 0; let k = 0; const tr = [...$$("#mlo tbody tr")];
+    const step = () => { if (my !== gen) return; const t0 = performance.now(); while (k < L.length && performance.now() - t0 < 40) { const s = L[k], x = tr[k]; k++;
+        const mk = mixKind(s), raw = findRawName(s) || cleanName(s); let fd, ad, hf;
+        if (mk && (mk.k !== "mix" || !findRawName(s))) { fd = ["mute", "", mk.l, ""]; ad = ["mute", "", "—", ""]; hf = ["mute", "", "—", ""]; }
+        else { const A = analyzeMat(raw.replace(/(추출물|추출분말|분말|농축액|농축분말|추출액|건조물)$/, "") || raw), add = A.add.filter(r => addNamesOf(r).some(y => A.qs.map(norm).includes(norm(y))));
+          fd = /첨가물/.test(A.food[2]) ? ["mute", "", "목록에 없음", ""] : A.food; ad = add.length ? ["info", "", addNamesOf(add[0])[0], add[0].cat] : ["mute", "", "—", ""]; hf = A.g3.length ? ["ok", "", "고시형 " + A.g3[0].code, A.g3[0].name] : A.hf; }
+        const c = y => `<span class="tag ${TAGC[y[0]] || "gray"}" title="${esc(y[3] || "")}">${esc(y[2])}</span>`;
+        x.children[1].innerHTML = `<a data-go="mat" data-q="${esc(raw)}">${esc(raw)}</a>`; x.children[2].innerHTML = c(fd); x.children[3].innerHTML = c(ad); x.children[4].innerHTML = c(hf);
+        rows.push([s, raw, fd[2], ad[2], hf[2]]); }
+      if (k < L.length) setTimeout(step, 0); };
+    step();
+  };
+  ta.addEventListener("input", deb(draw, 400)); draw(); setTimeout(() => ta.focus(), 0); }
+ 
+const ADDGEN = "식품 중에 첨가되는 식품첨가물의 양은 물리적, 영양학적 또는 기타 기술적 효과를 달성하는데 필요한 최소량으로 사용하여야 한다.";
+const useHtml = u => /^II\.\s*2\.\s*1\)의 규정에 따라/.test(u) ? `<details class="gen"><summary>${esc(u)}</summary><div><b>II. 2. 일반사용기준 1)</b> ${ADDGEN}<br><span>→ 따로 정한 사용 식품·사용량 제한 없이, 필요한 최소량으로 사용</span></div></details>` : esc(u);
+function vMat(v, q, sub) {
+  const m = modOf("mat");
+  const mtabs = t => `<div class="tabs"><button data-go="mat" aria-selected="${t === "q"}">조회</button>${OURM.length ? `<button data-go="mat" data-sub="ours" aria-selected="${t === "o"}">${ic("building-warehouse")}우리 자재</button>` : ""}<button data-go="law" data-sub="lists">목록 전체 보기</button></div>`;
+  if (sub === "ours") { v.innerHTML = head(m) + mtabs("o") + `<div class="panel" id="ouv"></div>`; return oursView($("#ouv"), q); }
+  if (sub === "basket") return go("home");
+  if (sub === "multi") { v.innerHTML = head(m) + mtabs("m") + `<div class="panel"><textarea id="mlq" class="mlq" placeholder="원료명을 한 줄에 하나씩 붙여넣으세요 (배합표·원료 리스트, 쉼표로 나눠도 돼요)">${esc(store.get("pg_mlq") || "")}</textarea><div id="mlo" class="out" style="margin-top:12px"></div></div>`; return multiView(); }
+  v.innerHTML = head(m) + mtabs("q") + `<div class="panel"><div class="sugw">${searchBox("mq", "원료명 · 영문명 · 학명 · 이명", q, null)}<div id="msug" class="msug" hidden></div></div><div id="mout"></div></div>`;
+  sugBind();
+  bindSearch("mq", () => {
+    const q = $("#mq").value.trim(), out = $("#mout");
+    if (!q) { const rc = getRecent(), fv = getFav().filter(f => f.key.startsWith("mat|")); out.innerHTML = `<div class="out">${fv.length ? `<div><b style="font-size:14px">즐겨찾기</b><div class="recent">${fv.map(f => `<button data-go="mat" data-q="${esc(f.label)}">${ic("star-filled")}${esc(f.label)}</button>`).join("")}</div></div>` : ""}${rc.length ? `<div><b style="font-size:14px">최근 찾은 원료</b><div class="recent">${rc.map(x => `<button data-go="mat" data-q="${esc(x)}">${esc(x)}</button>`).join("")}</div></div>` : ""}</div>`; return; }
+    store.set("pg_mq", q); recentLater(q);
+    const nq = norm(q), A = analyzeMat(q), { qs, L, g3, ind, pe, food, hf } = A;
+     
+    const qn = new Set(qs.map(x => norm(x)).filter(Boolean)), addNames = r => { const s = r.n.replace(/\*+/g, ""), i = s.search(/\s(?=[A-Za-z0-9(])/), ko = i > 0 ? s.slice(0, i) : s, rest = i > 0 ? s.slice(i + 1) : "", [en, al] = rest.split(/\s*이명\s*:\s*/); return [ko, en || "", ...String(al || "").split(/;/)].map(x => x.trim()).filter(Boolean); };
+    const add = A.add.filter(r => addNames(r).some(x => qn.has(norm(x))));
+     
+    const rq = new Set([q, ...qs, ...g3.map(x => x.name), ...L.a1.map(x => x.name), ...L.a2.map(x => x.name), ...L.a3.map(x => x.name), ...add.map(r => addNames(r)[0])].map(x => norm(x)).filter(Boolean));
+    const ours = A.ours.map(o => ({ o, ex: rq.has(norm(findRawName(o.name) || "")) })).sort((a, b) => (b.ex - a.ex) || (a.o.end - b.o.end) || a.o.name.localeCompare(b.o.name));
+    const total = Object.values(L).reduce((a, b) => a + b.length, 0) + g3.length + ind.length + add.length + ours.length;
+    if (!total && !pe.length) { const names = [...new Set(M.flatMap(r => [r.name, ...String(dash(r.aliases)).split(/[,/]/)]).concat(ITEMS.map(x => x.name), ADD.items.map(x => x.n.split(/\s(?=[A-Za-z])/)[0].replace(/\*+/g, ""))).map(x => String(x).trim()).filter(Boolean))]; out.innerHTML = `<div class="out">${emptyBox(`"${esc(q)}"을(를) 어느 목록에서도 찾지 못했어요`, "영문명·학명·이명으로도 찾아보세요. 끝내 없으면 미등재 — 일반식품은 원칙적으로 사용 불가예요.", suggest(q, names))}</div>`; return; }
+    const chips = [["a1", L.a1, "blue"], ["a2", L.a2, "amber"], ["a3", L.a3, "blue"], ["g3", g3, "green", "건기식 고시형"], ["ind", ind, "amber", "개별인정"], ["g5", L.g5, "red"], ["add", add, "violet", "식품첨가물"], ["fl", L.fl, "violet"], ["pe", pe, "orange", "잔류농약 기준"], ...(OURM.length ? [["our", ours, "teal", "우리 자재"]] : [])].filter(x => x[1].length).map(([id, a, c, nm]) => { const d = LISTDEF.find(x => x.id === id); return `<button class="chip ${a.length ? "on " + c : "off"}" ${a.length ? `data-jump="${id}"` : ""}>${a.length ? ic("check") : ic("minus")}${esc(nm || d.name)} <span class="n">${a.length || ""}</span></button>`; }).join("");
+    let h = `<div class="out"><div class="rhead">${synLine(q, qs)}<span style="margin-left:auto"></span>${basketBtn(q)}${favBtn("mat|" + q, q)}</div>${vline(food, add.length ? ["info", "flask", "식품첨가물 품목", addNames(add[0])[0] + " · " + add[0].cat] : ["mute", "minus", "해당 없음", "식품첨가물공전 품목 아님"], hf)}<div class="srcline">근거: 「식품의 기준 및 규격」 ${FOOD_GJ()} · 「건강기능식품의 기준 및 규격」 ${GJNO} · 개별인정·원료 API ${I ? esc(I.apiFetched) : ""} 기준 — 목록 등재 여부이며 최종 판단은 원문 확인</div><div class="chipset">${chips}</div>`;
+    const lq = g3.length ? g3[0].name : (L.a1[0] || L.a2[0] || L.a3[0] || {}).name || (add.length ? addNames(add[0])[0] : "") || findRawName(q) || q; 
+    const acts = [];
+    if (g3.length) acts.push(`<button class="abtn pri" data-go="spec" data-q="${esc(g3[0].name)}">${ic("file-certificate")}${esc(g3[0].name)} 규격 보기</button>`);
+    if (pe.length) acts.push(`<button class="abtn" data-go="pest" data-q="${esc(lq)}">${ic("plant-2")}잔류농약 기준 ${pe.length}건</button>`);
+    if (add.length) acts.push(`<button class="abtn" data-go="add" data-q="=${esc(addNames(add[0])[0])}">${ic("flask")}첨가물 사용기준</button>`);
+    acts.push(`<button class="abtn" data-go="prod" data-q="${esc(lq)}">${ic("package")}이 원료 쓴 제품 사례</button>`);
+    acts.push(`<button class="abtn" data-go="dom" data-q="${esc(lq)}">${ic("building-store")}국내식품 보고</button>`);
+    acts.push(`<button class="abtn" data-go="imp" data-q="${esc(lq)}">${ic("truck-delivery")}수입 실적</button>`);
+    acts.push(`<button class="abtn" data-go="law" data-sub="search" data-q="${esc(lq)}">${ic("book")}원문에서 찾기</button>`);
+    h += `<div class="actions">${acts.join("")}</div>`;
+    const card = (r, tag) => `<div class="item"><div class="h"><span class="nm">${hl(r.name, q)}</span>${tag}<span class="id">${esc(r.id)}</span></div><dl>${dash(r.latin) ? `<dt>학명</dt><dd>${hl(r.latin, q)}</dd>` : ""}${dash(r.aliases) ? `<dt>이명</dt><dd>${hl(r.aliases, q)}</dd>` : ""}${dash(r.part) ? `<dt>사용부위</dt><dd>${esc(r.part)}</dd>` : ""}${dash(r.condition) ? `<dt>사용조건</dt><dd>${esc(r.condition)}</dd>` : ""}</dl></div>`;
+    const grp = (id, title, sub, tag, list, render) => list.length ? `<div class="grp" id="g-${id}"><h3>${title} ${tag} <small>${esc(sub)} · ${list.length}건</small></h3><div class="items">${list.slice(0, 12).map(render).join("")}</div>${list.length > 12 ? `<button class="more" data-go="law" data-sub="lists:${id}" data-q="${esc(q)}">전체 ${list.length}건 목록에서 보기 ${ic("arrow-right")}</button>` : ""}</div>` : "";
+    h += `<div class="panel" style="box-shadow:none;background:var(--card);padding:18px 0 0;border:none;display:flex;flex-direction:column;gap:22px">`;
+    h += grp("a1", "식품에 사용할 수 있는 원료", "식품공전 [별표 1]", '<span class="tag blue">식품원료</span>', L.a1, r => card(r, ""));
+    h += grp("a2", "제한적으로 사용할 수 있는 원료", "식품공전 [별표 2]", '<span class="tag amber">제한적 사용</span>', L.a2, r => card(r, ""));
+    h += grp("a3", "한시적 기준에서 전환된 원료", "식품공전 [별표 3]", '<span class="tag blue">식품원료</span>', L.a3, r => card(r, ""));
+    h += grp("g3", "건기식 고시형 원료", "건기식 공전 제3.", '<span class="tag green">고시형</span>', g3, x => `<div class="item"><div class="h"><span class="id">${esc(x.code)}</span><span class="nm">${hl(x.name, q)}</span>${x.delay ? '<span class="tag orange">시행 예정 개정</span>' : ""}</div><dl>${x.content ? `<dt>함량</dt><dd>${esc(one(x.content))}</dd>` : ""}${x.intake ? `<dt>섭취량</dt><dd>${esc(one(x.intake))}</dd>` : ""}</dl><button class="more" data-go="spec" data-q="${esc(x.name)}">규격 전체 보기 ${ic("arrow-right")}</button></div>`);
+    h += grp("ind", "건기식 개별인정 원료", "식약처 인정현황", '<span class="tag amber">인정 업체 한정</span>', ind, r => `<div class="item"><div class="h"><span class="nm">${hl(r.n, q)}</span><span class="id">${esc(r.no)}</span></div><dl>${r.co ? `<dt>업체</dt><dd>${coN(r.co, esc(r.co))}${coLine(r.co)}</dd>` : ""}${r.f ? `<dt>기능성</dt><dd>${esc(r.f)}</dd>` : ""}${r.d ? `<dt>섭취량</dt><dd>${esc(r.d)}</dd>` : ""}</dl></div>`);
+    h += grp("g5", "건기식 제조에 사용할 수 없는 원료", "건기식 공전 [별표 5]", '<span class="tag red">제조 사용 불가</span>', L.g5, r => card(r, ""));
+    if (add.length) h += `<div class="grp" id="g-add"><h3>식품첨가물 품목 <span class="tag violet">첨가물</span> <small>식품첨가물공전 · 누르면 사용기준</small></h3><div class="addl">${add.map(r => { const nm = addNames(r); const u = one(r.use || "").replace(/\s+/g, " "); return `<button class="addb" data-go="add" data-q="=${esc(nm[0])}"><div class="ah">${ic("flask")}<b>${esc(nm[0])}</b>${nm[1] ? `<span>${esc(nm[1])}</span>` : ""}<span class="tag gray">${esc(r.cat)}</span></div>${r.p ? `<div class="ar"><em>주용도</em>${esc(r.p)}</div>` : ""}<div class="ar" title="${esc(/^II\.\s*2\.\s*1\)/.test(u) ? u + " — " + ADDGEN : u)}"><em>사용기준</em>${esc(/^II\.\s*2\.\s*1\)/.test(u) ? "제한 없음 · 필요한 최소량 (II. 2. 1)" : u.length > 70 ? u.slice(0, 70) + "…" : u)}</div></button>`; }).join("")}</div></div>`;
+    h += grp("fl", "천연향료 기원물질", "식품첨가물공전 [표 1]", '<span class="tag violet">향료</span>', L.fl, r => card(r, ""));
+    if (ours.length) h += `<div class="grp" id="g-our">${ourLine(q, null, true)}</div>`;
+    if (RDB) { const rl = rdbLine(q); if (rl) h += `<div class="grp" id="g-rdb">${rl}</div>`; }
+    h += `</div>`;
+    out.innerHTML = h + `</div>`;
+    { const ce = $("#mo_end"); if (ce) ce.onchange = () => $$("#g-our tr[data-end=\"1\"]").forEach(t => t.style.display = ce.checked ? "" : "none"); }
+    $$("#mout .ourf button").forEach(b => b.onclick = () => { $$("#mout .ourf button").forEach(x => x.setAttribute("aria-pressed", x === b)); const k = b.dataset.of; $$("#ouritems .item").forEach(it => it.style.display = k === "all" || (k === "imp" && it.dataset.imp === "1") || (k === "dom" && it.dataset.imp === "0") || (k === "live" && it.dataset.end === "0") ? "" : "none"); });
+    $$("#mout [data-jump]").forEach(b => b.onclick = () => { const t = $("#g-" + b.dataset.jump); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); else if (b.dataset.jump === "pe") go("pest", q); else if (b.dataset.jump === "rc") go("prod", q, "recall"); else if (b.dataset.jump === "fa") go("prod", q, "fail"); });
+  });
+}
+
+
+function vSpec(v, q, sub) {
+  const m = modOf("spec");
+  const stabs = t => `<div class="tabs"><button data-go="spec" aria-selected="${t === "list"}">원료 목록</button></div>`;
+  if (sub === "cmp" && 0) { v.innerHTML = head(m) + stabs("cmp") + `<div class="panel" id="cmpv"></div>`; return cmpView($("#cmpv")); }
+  if (sub === "common" && 0) { v.innerHTML = head(m) + stabs("common") + `<div class="panel" id="cmv"></div>`; return commonView($("#cmv")); }
+  if (sub === "nutri") { v.innerHTML = head(m) + stabs("nutri") + `<div class="panel" id="nuv"></div>`; return nutriView($("#nuv"), q); }
+  const exact = q && (ITEMS.find(x => norm(x.name) === norm(q)) || (() => { const qs = expand(q), h = ITEMS.filter(x => matchQ(qs, x.name)); return h.length === 1 ? h[0] : null; })());
+  if (exact) return specDetail(v, exact);
+  v.innerHTML = head(m) + `<div class="panel">${searchBox("sq", "원료명·성분·기능성으로 찾기", q, null)}<div class="tabs" style="margin:14px 0 0" id="skind"><button data-k="" aria-selected="true">전체 ${ITEMS.length}</button><button data-k="기능성 원료" aria-selected="false">기능성 원료 ${ITEMS.filter(x => x.kind === "기능성 원료").length}</button><button data-k="영양성분" aria-selected="false">영양성분 ${ITEMS.filter(x => x.kind === "영양성분").length}</button></div><div id="sout" style="margin-top:14px"></div></div>`;
+  let kind = "";
+  $$("#skind button").forEach(b => b.onclick = () => { kind = b.dataset.k; $$("#skind button").forEach(x => x.setAttribute("aria-selected", x === b)); draw(); });
+  const draw = () => {
+    const q = $("#sq").value.trim(), qs = q ? expand(q) : [];
+    const list = ITEMS.filter(x => (!kind || x.kind === kind) && (!q || matchQ(qs, x.name + "|" + x.content + "|" + x.func + "|" + x.rawm)));
+    $("#sout").innerHTML = (q ? synLine(q, qs) : "") + (list.length ? `<div class="cgrid" style="margin-top:8px">${list.map(x => `<div class="ccard" role="button" tabindex="0" data-go="spec" data-q="${esc(x.name)}">${cmpBtn(x.name, true)}<div class="t"><span class="c">${esc(x.code)}</span>${hl(x.name, q)}</div><dl class="sdl"><dt>함량</dt><dd>${hl(one(x.content || x.rawm || "—"), q)}</dd><dt>섭취량</dt><dd>${esc(one(x.intake || "—").replace(/^\(가\)\s*/, "").replace(/^[^:]{0,40}:\s*/, ""))}</dd></dl>${x.delay ? '<span class="tag orange">시행 예정 개정</span>' : ""}</div>`).join("")}</div>` : emptyBox("고시형 원료에서 찾지 못했어요", "개별인정 원료이거나 일반 식품원료일 수 있어요 — 원료 조회에서 확인해 보세요.", suggest(q, ITEMS.map(x => x.name))));
+  };
+  bindSearch("sq", draw);
+}
+const short = (s, n) => s.length > n ? s.slice(0, n) + "…" : s;
+
+function commonView(box) {
+  const d = GJ.find(x => x.t === "공통기준및규격"); if (!d) { box.innerHTML = emptyBox("공통 기준 원문이 없어요", "", null); return; }
+  const L = d.x.split("\n"), find = re => (L.find(l => re.test(l)) || "").trim();
+  const start = L.findIndex(l => /제품의 규격은 제 ?2\. ?공통 기준 및 규격/.test(l) || /^1\)\s*기능성 원료 및 이를 사용하여/.test(l.trim()));
+  const key = [["붕해시험", find(/붕해시험규격을 적용/)], ["세균수 (액상)", find(/세균수 규격/)], ["중금속 (개별 규격 없을 때)", find(/중금속 규격은 납/)], ["두 가지 이상 원료", find(/두 가지 이상의 기능성 원료를 사용하는 경우/)], ["비타민·무기질 최소함량 이상 첨가", find(/최소함량기준 이상으로 첨가된 제품/)], ["수출용", find(/수출을 목적으로 하는/)]].filter(r => r[1]);
+  box.innerHTML = `<div class="note info" style="margin-bottom:10px">${ic("info-circle")}<div><b>모든 건기식 최종제품에 공통으로 걸리는 규격</b>이에요. 원료별 규격과 별개로 붕해·세균수·중금속(납·카드뮴) 등은 여기 기준을 같이 맞춰야 해요. 공급사 스펙·COA 검토 때 원료 규격과 함께 보세요.<br><small>「건강기능식품의 기준 및 규격」 ${GJNO} 제2. 공통 기준 및 규격</small></div></div>
+    <div class="rows">${key.map(([k, t]) => `<div class="r"><div class="k">${ic("shield-check")}${k}${copyBtn(t)}</div><div class="v">${esc(t.replace(/^\(?\d+\)\s*/, ""))}</div></div>`).join("")}</div>
+    <details class="acc" open><summary>${ic("book")}공통 기준 및 규격 원문 <small>제2.</small></summary><div class="in law">${lawHtml(start > 0 ? L.slice(start - 2) : L, "")}</div></details>
+    <div class="note info" style="margin-top:12px">${ic("info-circle")}<div>잔류농약·동물용의약품은 「식품의 기준 및 규격」을 따르므로 <b>잔류농약·동물약</b> 메뉴에서 확인하세요. 원료별 규격은 각 원료 화면에서 공통 규격과 함께 적용돼요.</div></div>`;
+}
+
+function nutriView(box, q) {
+  const an = GJ.filter(d => d.g === "별표" && /영양/.test(d.t + d.x.slice(0, 200)));
+  let cur = 0;
+  const draw = () => { const d = an[cur], qq = ($("#nuq") || {}).value || ""; $("#nuo").innerHTML = `<div style="color:var(--ink-3);font-size:13px;margin-bottom:6px">「건강기능식품의 기준 및 규격」 ${GJNO} · ${esc(d.t)}</div>` + lawHtml(d.x.split("\n").filter(l => !qq.trim() || l.includes("|") === false || l.toLowerCase().includes(qq.trim().toLowerCase()) || /^\|\s*(영양성분|구분|단위)/.test(l.trim())), qq); };
+  box.innerHTML = an.length ? `<div class="note info" style="margin-bottom:10px">${ic("info-circle")}<div><b>[별표 2] 1일 영양성분 기준치</b> — 비타민·무기질 함량을 "기준치 대비 %"로 표시하거나, 최소함량(기준치의 30%) 이상인지 볼 때 써요.<br><b>[별표 3] 한국인 영양소 섭취기준</b> — 성별·연령별 권장·상한 섭취량이에요. 일일섭취량이 상한을 넘지 않는지 볼 때 써요. 표가 넓으면 옆으로 밀어서 보세요.</div></div><div class="tabs" id="nut">${an.map((d, i) => `<button data-i="${i}" aria-selected="${!i}">${esc((d.x.match(/\[별표\s*\d\]/) || [""])[0])} ${esc(d.t.replace(/^별표\d_?/, ""))}</button>`).join("")}</div>${searchBox("nuq", "영양성분명으로 줄 찾기 (예: 비타민C)", q || "", null)}<div class="panel law" id="nuo" style="box-shadow:none;padding:12px 0 0"></div>` : emptyBox("영양성분 기준치 별표를 찾지 못했어요", "", null);
+  if (!an.length) return;
+  $$("#nut button").forEach(b => b.onclick = () => { cur = +b.dataset.i; $$("#nut button").forEach(x => x.setAttribute("aria-selected", x === b)); draw(); });
+  $("#nuq").addEventListener("input", deb(draw)); draw();
+}
+
+function specExtras(x) {
+  const nm = norm(x.name), revs = REV.filter(r => norm(r.body).includes(nm)).slice(0, 12);
+  const txt = norm([x.content, x.spraw, x.spfin].join(" "));
+  const tests = GJ.map((d, i) => ({ d, i })).filter(o => o.d.g === "시험법" && /^\d-\d+/.test(o.d.c) && !/^2-/.test(o.d.c)).filter(o => o.d.t.split(/[,·_\/]/).map(s => norm(s.replace(/시험법$/, ""))).some(s => s.length >= 2 && txt.includes(s)));
+  return (tests.length ? `<div class="actions" style="margin:6px 0 4px"><span style="font-size:13px;color:var(--ink-3);align-self:center">관련 시험법</span>${tests.slice(0, 6).map(o => `<button class="abtn" data-go="test" data-sub="${o.i}">${ic("microscope")}${esc(o.d.c)} ${esc(o.d.t.replace(/_/g, "/"))}</button>`).join("")}</div>` : "")
+    + (revs.length ? `<details class="acc"><summary>${ic("history")}이 원료 개정 이력 <small>${revs.length}건 · 개정연혁 본문에 원료명이 나온 개정</small></summary><div class="in">${revs.map(r => { const s = r.body.split(/부\s*칙/)[0], p = norm(s).indexOf(nm); const i0 = Math.max(0, s.indexOf(x.name) - 60); return `<div style="padding:6px 0;border-bottom:1px dashed var(--line);font-size:13.5px"><b>${esc(r.no)}</b> <span style="color:var(--ink-2)">…${hl(s.slice(i0, i0 + 220).replace(/\s*○\s*/g, " · "), x.name)}…</span></div>`; }).join("")}</div></details>` : "");
+}
+function specDetail(v, x) {
+  const d = GJ[x.i], sk = specKey(x.name), inFood = M.some(r => r.source === "식품원료(별표1)" && norm(r.name) === norm(x.name));
+  v.innerHTML = `<button class="back" data-go="spec">${ic("arrow-left")}원료 규격 목록</button><div class="panel">
+    <div class="dhead"><h2>${esc(x.name)}</h2><span class="code">제3. ${esc(x.code)}</span><span class="tag green">${ic("circle-check")}고시형 원료</span><span class="tag gray">${esc(x.kind)}</span>${inFood ? '<span class="tag blue">식품원료 별표1</span>' : ""}${x.delay ? '<span class="tag orange">시행 예정 개정</span>' : ""}<span style="margin-left:auto;display:flex;gap:6px">${cmpBtn(x.name)}${favBtn("spec|" + x.name, x.name)}</span></div>
+    <div style="color:var(--ink-3);font-size:13px">「건강기능식품의 기준 및 규격」 ${GJNO} · 시행 ${fmtDate(I ? I.gongjeon.eff : "")}</div>
+    <div class="metrics">${[["기능성분(지표성분) 함량", x.content], ["규격 · 원료성 제품", x.spraw], ["일일섭취량", x.intake]].filter(r => r[1]).map(([l, t]) => `<div class="metric"><div class="l">${l}${copyBtn(t)}</div><div class="x">${esc(t)}</div></div>`).join("")}</div>
+    ${x.delay ? `<div class="note warn" style="margin-bottom:12px">${ic("calendar-event")}<div><b>아직 시행 전인 개정이 있어요.</b> ${esc(x.delay.no)} 부칙에서 이 조항은 ${esc(x.delay.when)}돼요. 그 전까지는 종전 규정을 따라요.</div></div>` : ""}
+    <div class="rows">${[["plant", "원재료", x.rawm], ["box", "규격 · 최종제품", x.spfin], ["sparkles", "기능성", x.func], ["alert-triangle", "섭취 시 주의사항", x.caution]].filter(r => r[2]).map(([i, k, t]) => `<div class="r"><div class="k">${ic(i)}${k}${copyBtn(t)}</div><div class="v">${esc(t)}</div></div>`).join("")}</div>
+    ${blocksOf(d.x).filter(b => b.t).map(b => `<details class="acc" ${b.t === "규격" ? "open" : ""}><summary>${ic({ 제조기준: "tool", 규격: "ruler-measure", 시험법: "microscope" }[b.t] || "list-details")}${esc(b.t)}</summary><div class="in law">${lawHtml(b.ls, "")}</div></details>`).join("")}
+    
+    ${specExtras(x)}</div>`;
+}
+
+
+function vPest(v, q, sub) {
+  const m = modOf("pest");
+  const ptabs = "";
+  v.innerHTML = head(m) + ptabs + `<div class="panel"><div class="sbar"><label class="sbox">${ic("leaf")}<input id="pf" placeholder="식품명 (인삼·녹차·강황…)" value="${esc(q)}" autocomplete="off"></label><label class="sbox">${ic("flask")}<input id="pp" placeholder="농약명 한글·영문" autocomplete="off"></label></div><div id="pfood" class="pfood"></div><div id="pout" class="out"></div></div>`;
+  $$("#view [data-f]").forEach(b => b.onclick = () => { $("#pf").value = b.dataset.f; $("#pp").value = b.dataset.p; draw(); });
+  const pls0 = `<div class="note info">${ic("info-circle")}<div>[별표 4]에 따로 기준이 없는 농약은 <b>0.01 mg/kg 이하</b>(일률기준) — 식품공전 제2. 3. 식품일반의 기준 및 규격</div></div>`;
+  const draw = () => {
+    const fRaw = $("#pf").value.trim(), pRaw = $("#pp").value.trim(), fq = norm(fRaw), pq = norm(pRaw), out = $("#pout");
+    const src = `<div style="font-size:12.5px;color:var(--ink-3)">${P ? esc(P.source) : ""}${P && P.note ? ` · ${esc(P.note)}` : ""} · (E)·(f)·T 등 약호는 [별표 4] 원문 주석 참고</div>`;
+    { const F = [...new Set(PEST.map(r => r.food))], fqs0 = fq ? expand(fRaw) : [], hit = fq ? F.filter(x => fqs0.some(t => norm(x).includes(t))) : [];
+      const cnt = x => PEST.reduce((a, r) => a + (r.food === x), 0), sel = hit.length > 1 && !hit.some(x => norm(x) === fq);
+      $("#pfood").innerHTML = !fq ? `<div class="pfh">자주 찾는 식품</div>${["인삼", "홍삼", "녹차", "강황", "생강", "마늘", "블루베리", "크랜베리", "석류", "양파", "토마토", "대두", "현미", "귀리", "보리", "감귤", "사과", "포도"].filter(x => F.includes(x)).map(x => `<button data-pf="${esc(x)}">${esc(x)}</button>`).join("")}` : sel ? `<div class="pfh">식품 ${hit.length}종 — 골라 보세요</div>${hit.slice(0, 40).map(x => `<button data-pf="${esc(x)}">${hl(x, fRaw)} <small>${cnt(x)}</small></button>`).join("")}` : "";
+      $$("#pfood [data-pf]").forEach(b => b.onclick = () => { $("#pf").value = b.dataset.pf; draw(); }); }
+    if (!fq && !pq) { out.innerHTML = ""; return; }
+    const fqs = fq ? expand(fRaw) : [], pqs = pq ? expand(pRaw) : [];
+    PEST.forEach(r => { if (r.nf == null) { r.nf = norm(r.food); r.np = norm(r.ko + "|" + r.en); } });
+    const rows = PEST.filter(r => (!fq || fqs.some(t => r.nf.includes(t))) && (!pq || pqs.some(t => r.np.includes(t))));
+    const pls = "";
+    if (!rows.length) { const foodOk = fq && PEST.some(r => norm(r.food).includes(fq)); out.innerHTML = (foodOk && pq ? `<div class="answer"><div class="big">0.01<small>mg/kg 이하</small></div><div><div class="t">${esc(fRaw)}에는 이 농약의 개별 기준이 없어요</div><div class="l">일률기준이 적용돼요</div></div></div>` : emptyBox("[별표 4]에서 찾지 못했어요", "식품명은 인삼 → 건삼·수삼·홍삼처럼 구체적으로 써 보세요.", fq ? suggest(fRaw, [...new Set(PEST.map(r => r.food))]) : suggest(pRaw, [...new Set(PEST.map(r => r.ko))]))) + pls + src; return; }
+    const exact = fq ? rows.filter(r => fqs.includes(r.nf)) : rows;
+    const base = exact.length ? exact : rows;
+    if (fq && pq && new Set(base.map(r => r.food + r.ko)).size === 1) {
+      const r = base[0], others = rows.filter(x => x !== r);
+      out.innerHTML = `<div class="answer"><div class="big">${esc(r.v)}<small>mg/kg</small></div><div><div class="t">${esc(r.food)} · ${esc(r.ko)}</div><div class="l">${esc(r.en)} 잔류허용기준${others.length ? ` · 비슷한 식품: ${others.slice(0, 5).map(x => `${esc(x.food)} ${esc(x.v)}`).join(", ")}` : ""}</div></div></div>${src}`;
+      return;
+    }
+    const foods = new Set(rows.map(r => r.food)), pests = new Set(rows.map(r => r.ko));
+    out.innerHTML = `<div class="rhead"><b>${fq && !pq ? `${esc(fRaw)} — 농약 ${pests.size}종 기준` : pq && !fq ? `이 농약 — 식품 ${foods.size}종 기준` : `${rows.length}건`}</b>${csvBtn("pest", { name: "잔류농약기준", head: ["식품명", "농약명", "영문명", "기준(mg/kg)"], rows: rows.map(r => [r.food, r.ko, r.en, r.v]) })}</div><div class="tw"><table class="t"><thead><tr><th>식품명</th><th>농약명</th><th>영문명</th><th>기준 (mg/kg)</th></tr></thead><tbody>${rows.slice(0, 500).map(r => `<tr><td class="nm">${hl(r.food, fRaw)}</td><td>${hl(r.ko, pRaw)}</td><td class="code">${hl(r.en, pRaw)}</td><td class="num">${esc(r.v)}</td></tr>`).join("")}</tbody></table></div>${pls}${src}`;
+  };
+  $("#pf").addEventListener("input", deb(draw)); $("#pp").addEventListener("input", deb(draw)); draw(); setTimeout(() => $("#pf")?.focus(), 0);
+}
+
+
+ 
+const addNamesOf = r => { const s = r.n.replace(/\*+/g, ""), i = s.search(/\s(?=[A-Za-z0-9(])/), ko = i > 0 ? s.slice(0, i) : s, rest = i > 0 ? s.slice(i + 1) : "", [en, al] = rest.split(/\s*이명\s*:\s*/); return [ko, en || "", ...String(al || "").split(/;/)].map(x => x.trim()).filter(Boolean); };
+ 
+const addPu = r => String(r.p || "").replace(/\(.*?\)/g, "").split(/\s+/).map(x => x.trim()).filter(Boolean);
+let _ADDPU = null; const ADDPU = () => _ADDPU || (_ADDPU = Object.entries(ADD.items.reduce((a, r) => { new Set(addPu(r)).forEach(x => a[x] = (a[x] || 0) + 1); return a; }, {})).sort((a, b) => b[1] - a[1]));
+const useKind = u => { u = String(u || ""); return /^II\.\s*2\.\s*1\)/.test(u) ? "제한 없음" : /사용하여서는 아니|사용하여서는 안/.test(u) ? "사용 금지 식품 있음" : /\d\s*(g|mg|μg|ppm)\s*\/\s*kg|이하이어야|이하로 사용|% 이하|ppm 이하/.test(u) ? "사용량 기준" : /에 한하여|에만 사용/.test(u) ? "사용 식품 한정" : "기타 조건"; };
+const useLines = u => String(u || "").replace(/\s+(?=(\d{1,2}\.\s)|[①-⑳]|\(\d{1,2}\)\s)/g, "\n").split("\n").map(s => s.trim()).filter(Boolean);
+const addDetail = r => { const nm = addNamesOf(r), u = r.use || "", ol = useHtml(u);
+  return `<div class="adbox"><dl><dt>영문명</dt><dd>${esc(nm[1] || "—")}</dd>${nm.length > 2 ? `<dt>이명</dt><dd>${esc(nm.slice(2).join(", "))}</dd>` : ""}<dt>INS/CAS</dt><dd>${esc(r.ins || "—")}</dd><dt>주용도</dt><dd>${esc(r.p || "—")}</dd><dt>사용기준</dt><dd>${/^II\.\s*2\.\s*1\)/.test(u) ? ol : `<ol class="uol">${useLines(u).map(s => `<li>${esc(s)}</li>`).join("")}</ol>`}</dd></dl>
+    <div class="actions" style="margin-top:10px"><button class="abtn" data-go="mat" data-q="${esc(nm[0])}">${ic("search")}원료 등재 확인</button><button class="abtn" data-go="prod" data-q="${esc(nm[0])}">${ic("package")}이 원료 쓴 제품</button></div>${OURM.length || RDB ? ourLine(nm[0], null, true) : ""}</div>`; };
+function vAdd(v, q, sub) {
+  const m = modOf("add"), tab = sub || "add";
+  v.innerHTML = head(m) + `<div class="tabs"><button data-go="add" data-sub="add" aria-selected="${tab === "add"}">첨가물 품목 ${ADD.items.length}</button><button data-go="add" data-sub="fl" aria-selected="${tab === "fl"}">천연향료 기원물질 ${M.filter(r => /천연향료/.test(r.source)).length}</button></div><div class="panel"><div class="arow">${tab === "add" ? `<div class="dmseg acat" id="acat"><button data-k="" aria-pressed="true">전체</button>${[...new Set(ADD.items.map(r => r.cat))].map(c => `<button data-k="${esc(c)}" aria-pressed="false">${esc(c.replace("기구등의 살균·소독제", "살균소독제").replace("일반식품첨가물", "일반"))}</button>`).join("")}</div>` : ""}${searchBox("aq", tab === "add" ? "품목명" : "일반명·기원물질", q, null)}</div><div id="aout" class="out"></div></div>`;
+  let cat = "", shown = 100;
+  $("#apu") && ($("#apu").onchange = () => { shown = 100; draw(); }); $("#aus") && ($("#aus").onchange = () => { shown = 100; draw(); });
+  $$("#acat button").forEach(b => b.onclick = () => { cat = b.dataset.k; $$("#acat button").forEach(x => x.setAttribute("aria-pressed", x === b)); draw(); });
+  const draw = () => {
+    const q0 = $("#aq").value.trim(), ex = q0.startsWith("="), q = ex ? q0.slice(1).trim() : q0, qs = q ? expand(q) : [], out = $("#aout"); 
+    if (tab === "fl") {
+      const list = M.filter(r => /천연향료/.test(r.source) && (!q || matchQ(qs, r.name + "|" + r.latin)));
+      out.innerHTML = list.length ? `<div class="tw"><table class="t"><thead><tr><th>순번</th><th>일반명</th><th>기원물질명</th></tr></thead><tbody>${list.slice(0, 300).map(r => `<tr><td class="code">${esc(r.id)}</td><td class="nm">${hl(r.name, q)}</td><td>${hl(r.latin, q)}</td></tr>`).join("")}</tbody></table></div>` : emptyBox("찾지 못했어요", "", suggest(q, M.filter(r => /천연향료/.test(r.source)).map(r => r.name)));
+      return;
+    }
+    const pu = "", us = "";
+    const list = ADD.items.filter(r => (!cat || r.cat === cat) && (!pu || addPu(r).includes(pu)) && (!us || useKind(r.use) === us) && (!q || (ex ? addNamesOf(r).some(x => norm(x) === norm(q)) : matchQ(qs, r.n + "|" + (r.p || "")))));
+    if (!list.length) { out.innerHTML = emptyBox("조건에 맞는 첨가물이 없어요", "영문명·이명으로도 찾아보세요.", q ? suggest(q, ADD.items.map(r => addNamesOf(r)[0])) : null); return; }
+    const UKC = { "제한 없음": "green", "사용 식품 한정": "amber", "사용량 기준": "blue", "사용 금지 식품 있음": "red", "기타 조건": "gray" };
+    out.innerHTML = (q && !ex ? synLine(q, qs) : "") + `<div class="rhead"><b>${list.length}개 품목</b>${csvBtn("add", { name: "식품첨가물", head: ["품목명", "구분", "주용도", "INS/CAS", "사용기준 종류", "사용기준"], rows: list.map(r => [r.n.replace(/\*+/g, ""), r.cat, r.p || "", r.ins || "", useKind(r.use), r.use]) })}</div>
+      <div class="tw"><table class="t addt"><thead><tr><th>품목명</th><th>구분</th><th>주용도</th><th>사용기준</th></tr></thead><tbody>${list.slice(0, shown).map((r, i) => { const nm = addNamesOf(r), uk = useKind(r.use); return `<tr class="clk" data-ai="${ADD.items.indexOf(r)}"><td><b>${hl(nm[0], q)}</b>${nm[1] ? `<small>${hl(nm[1], q)}</small>` : ""}</td><td>${esc(r.cat.replace("기구등의 살균·소독제", "살균소독제"))}${/\*\*/.test(r.n) ? "<small>영양강화제 겸용</small>" : /\*/.test(r.n) ? "<small>가공보조제 겸용</small>" : ""}</td><td>${esc(r.p || "—")}</td><td><span class="tag ${UKC[uk]}">${uk}</span></td></tr>`; }).join("")}</tbody></table></div>
+      ${list.length > shown ? `<button class="xbtn" id="amore" style="margin-top:10px">더 보기 (${list.length - shown}개 남음)</button>` : ""}<div style="font-size:12px;color:var(--ink-3);margin-top:8px">${esc(ADD.source)}</div>`;
+    $("#amore") && ($("#amore").onclick = () => { shown += 200; draw(); });
+    $$("#aout tr[data-ai]").forEach(tr => tr.onclick = () => { const nx = tr.nextElementSibling; if (nx && nx.classList.contains("adet")) { nx.remove(); tr.classList.remove("on"); return; } tr.classList.add("on"); tr.insertAdjacentHTML("afterend", `<tr class="adet"><td colspan="4">${addDetail(ADD.items[+tr.dataset.ai])}</td></tr>`); });
+    if (ex && list.length) $("#aout tr[data-ai]")?.click();
+  };
+  bindSearch("aq", draw);
+}
+
+
+const VETR = window.VET ? window.VET.rows.map(r => ({ ko: r[0], en: r[1], cls: r[2], food: r[3], v: r[4] })) : [];
+function vVet(v, q) {
+  const vn = `<div class="note info">${ic("info-circle")}<div><b>기준이 없을 때</b> — 소·돼지·닭·우유·달걀·어류는 <b>0.01 mg/kg 이하</b>(성장보조제·스테로이드성 항염증제는 불검출). 로열젤리·프로폴리스는 <b>벌꿀</b> 기준을 적용해요. 그 밖의 동물은 CODEX → 유사 동물 최저기준 → 항균제 0.01 mg/kg 순 — 식품공전 제2. 3. 8) (1)</div></div>`;
+  const src = `<div style="font-size:12.5px;color:var(--ink-3)">${window.VET ? esc(window.VET.source) : ""} · ${new Set(VETR.map(r => r.ko)).size}종 ${VETR.length.toLocaleString()}건</div>`;
+  $("#pv").innerHTML = `<div class="sbar"><label class="sbox">${ic("fish")}<input id="vf" placeholder="식품명 (소근육·닭고기·우유·벌꿀·어류 …)" value="${esc(q)}" autocomplete="off"></label><label class="sbox">${ic("pill")}<input id="vp" placeholder="동물용의약품명 한글·영문" autocomplete="off"></label></div><div id="vout" class="out"></div>`;
+  const draw = () => {
+    const fRaw = $("#vf").value.trim(), pRaw = $("#vp").value.trim(), out = $("#vout");
+    
+    const fAlias = /로열젤리|로얄젤리|프로폴리스/.test(fRaw) ? "벌꿀" : fRaw, fq = norm(fAlias), pq = norm(pRaw);
+    if (!fq && !pq) { out.innerHTML = `${vn}${src}`; return; }
+    const fqs = fq ? expand(fAlias) : [], pqs = pq ? expand(pRaw) : [];
+    VETR.forEach(r => { if (r.nf == null) { r.nf = norm(r.food); r.np = norm(r.ko + "|" + r.en); } });
+    const rows = VETR.filter(r => (!fq || fqs.some(t => r.nf.includes(t))) && (!pq || pqs.some(t => r.np.includes(t))));
+    const aliasNote = fAlias !== fRaw ? `<div class="syn">로열젤리·프로폴리스는 <span>벌꿀</span> 기준으로 찾았어요</div>` : "";
+    if (!rows.length) {
+      out.innerHTML = aliasNote + emptyBox("[별표 5]에서 찾지 못했어요", "아래 기준이 없을 때 원칙을 확인하세요.", fq ? suggest(fAlias, [...new Set(VETR.map(r => r.food))]) : suggest(pRaw, [...new Set(VETR.map(r => r.ko))])) + vn + src;
+      return;
+    }
+    const exact = fq ? rows.filter(r => fqs.includes(r.nf)) : rows, base = exact.length ? exact : rows;
+    if (fq && pq && new Set(base.map(r => r.food + r.ko)).size === 1) {
+      const r = base[0], others = rows.filter(x => x !== r);
+      out.innerHTML = `${aliasNote}<div class="answer"><div class="big">${esc(r.v)}<small>${/^[\d.]+$/.test(r.v) ? "mg/kg" : ""}</small></div><div><div class="t">${esc(r.food)} · ${esc(r.ko)}</div><div class="l">${esc(r.en)} · ${esc(r.cls)}${others.length ? ` · 다른 부위: ${others.slice(0, 5).map(x => `${esc(x.food)} ${esc(x.v)}`).join(", ")}` : ""}</div></div></div>${vn}${src}`;
+      return;
+    }
+    const data = { name: "동물용의약품_잔류허용기준", head: ["약품명", "영문명", "분류", "식품명", "기준(mg/kg)"], rows: rows.map(r => [r.ko, r.en, r.cls, r.food, r.v]) };
+    out.innerHTML = `${aliasNote}<div class="rhead"><b>${rows.length.toLocaleString()}건</b>${csvBtn("vet", data)}</div><div class="tw"><table class="t"><thead><tr><th>약품명</th><th>영문명</th><th>분류</th><th>식품명</th><th>기준 (mg/kg)</th></tr></thead><tbody>${rows.slice(0, 500).map(r => `<tr><td class="nm">${hl(r.ko, pRaw)}</td><td class="code">${hl(r.en, pRaw)}</td><td class="sm">${esc(r.cls)}</td><td>${hl(r.food, fAlias)}</td><td class="num">${esc(r.v)}</td></tr>`).join("")}</tbody></table></div>${rows.length > 500 ? `<div style="font-size:13px;color:var(--ink-3)">500건만 표시 — 전체는 엑셀로 저장하세요</div>` : ""}${vn}${src}`;
+  };
+  $("#vf").addEventListener("input", deb(draw)); $("#vp").addEventListener("input", deb(draw)); draw(); setTimeout(() => $("#vf")?.focus(), 0);
+}
+
+
+let PRODR = null, prodLoading = false, prodCbs = [];
+setTimeout(() => { try { if (!PRODR && !prodLoading) loadProd(() => {}); } catch (_) {} }, 4000);
+function loadProd(cb) {
+  if (PRODR) return cb();
+  prodCbs.push(cb); if (prodLoading) return; prodLoading = true;
+  const s = document.createElement("script"); s.src = DBU("제품사례.js");
+   
+  s.onload = () => { const P = window.PROD; supReset(); if (P.rows) P.parts = 0; const all = [], mk = r => ({ n: r[0], co: P.cos[r[1]], dt: r[2], shp: P.shp[r[3]], raw: r[4], f: r[5], no: r[6] }); if (P.rows) for (const r of P.rows) all.push(mk(r));
+    const NN = [];   const fin = () => { PRODR = all; PRODR.asOf = P.asOf; if (NN.length === all.length) PRODN = NN; prodCbs.forEach(f => f()); prodCbs = []; };
+    const part = i => { if (i >= (P.parts || 0)) return fin(); const t = document.createElement("script"); t.src = DBU(`제품사례_${i}.js`); t.onload = () => { const A = window["PRODP_" + i] || []; try { delete window["PRODP_" + i]; } catch (_) {} for (const r of A) { const o = mk(r); all.push(o); NN.push({ raw: norm(o.raw), n: norm(o.n), co: norm(o.co) }); } t.remove(); setTimeout(() => part(i + 1), 20); }; t.onerror = s.onerror; document.body.appendChild(t); };
+    part(0); };
+  s.onerror = () => { prodLoading = false; const o = $("#prout"); if (o) o.innerHTML = emptyBox("제품 사례 데이터를 불러오지 못했어요", "자료\\검색데이터\\제품사례.js 파일이 있는지 확인하세요.", null); };
+  document.body.appendChild(s);
+}
+let PRODN = null; 
+
+const SAFE = window.SAFE || { recall: [], fail: [] };
+
+const OURBY = new Map(OURM.map(o => [o.code, o]));
+
+const coreName = s => String(s || "").replace(/^[\s{(\[]*(지|전|관|외|단|가|AU|au|직수입|외화|지정원료|개별인정|고시형)[)\]}]\s*/g, "").replace(/^\[[^\]]*\]\s*/, "").replace(/^\([^)]*\)\s*/, "").split(/[,/(]|\s{2,}/)[0].replace(/\s*(자사수입|HBL전용).*$/, "").trim();
+
+const EN_DROP = /\b(extract|ext|p\.?e|powder|pwd|pdr|oil|juice|concentrate|conc|standardized|std|dry|dried|freeze|fd|spray|organic|natural|water|soluble|fruiting|body|fruit body|granule|granules|liquid|instant|fine|crude|refined|purified|food|grade|usp|ep|cws|beadlet|beadlets|dc|tg|ee|form|type|grams?|mesh|raw|whole|premium|plus|complex|blend)\b/gi;
+function cleanName(s) {
+  let t = coreName(s).replace(/^(전|관|지|외|단)\)/, "").replace(/\[[^\]]*\]/g, " ");
+  if (!/[가-힣]/.test(t)) {
+    t = t.replace(/\d+(\.\d+)?\s*%.*$/, " ").replace(/\b\d+\s*[:：]\s*\d+\b/g, " ").replace(/\d+(\.\d+)?\s*(iu|mg|g|cfu|b|x)\b/gi, " ").replace(EN_DROP, " ").replace(/\b[A-Z]{2}\b$/, " ").replace(/[^A-Za-z\s'’-]/g, " ").replace(/\s+/g, " ").trim();
+  } else t = t.replace(/\d+(\.\d+)?\s*%.*$/, "").replace(/(추출분말|추출물|분말|농축액|농축분말|파우더|엑기스|추출액|건조)+$/, "").trim();
+  return t || coreName(s);
+}
+
+const matQuery = s => findRawName(s) || cleanName(s); 
+const GJCACHE = new Map();
+
+let NAMEIDX = null;
+const MODPRE = new RegExp("^(?:" + ["유기농", "유기", "발효", "국산", "국내산", "수입", "동결건조", "건조", "볶은", "볶음", "천연", "정제", "냉동", "살균", "강화", "발아", "알파", "프리미엄", "nfc", "적", "흑", "백", "청", "홍", "화이트", "레드", "블랙", "그린", "골드", "옐로우", "퍼플", "숙", "약"].map(x => norm(x)).join("|") + ")");
+
+const MIXK = [
+  ["향료", "flavor", /향\s*(분말|료|링|오일|액|파우더|베이스)|[가-힣]향\s*[\(#]|맛\s*분말|flavou?r|masking|vanilla nat|aroma\b/i],
+  ["색소", "color", /색소|\blake\b|eurolake|carmoisine|ponceau|fd&c|exberry|\bshade\b|colou?r\b|카라멜색/i],
+  ["캡슐 기제", "cap", /캡슐|캅셀|capsule|softgel/i],
+  ["혼합원료", "mix", /premix|프리믹스|blend|혼합|믹스|\bmix|complex/i]];
+const mixKind = s => { s = String(s || ""); { const mp = rawOf(s); if (mp && mp[0] === "향료") return { l: "향료", k: "flavor" }; if (mp && mp[0] === "혼합·가공") return { l: mp[2] || "혼합·가공", k: "mix" }; } for (const [l, k, re] of MIXK) if (re.test(s)) return { l, k }; return null; };
+const MIXTXT = {
+  flavor: ["향료 — 식품첨가물(향료)로 확인", "식품원료 목록이 아니라 식품첨가물공전 향료 기준으로 봐요 · 공급사 조성표(사용 원료·용매)와 천연/합성 구분을 받아 확인", "add", "향료"],
+  color: ["색소 — 식품첨가물 사용기준 확인", "색소 품목명(예: 식용색소청색제1호, 카라멜색소)으로 첨가물 사용기준을 확인 · 알루미늄레이크는 쓸 수 있는 식품이 정해져 있음", "add", "색소"],
+  cap: ["캡슐 기제 — 원재료별 확인", "젤라틴·HPMC·풀루란 등 원재료와 들어간 첨가물(색소·가소제)을 공급사 조성표로 확인", "add", ""],
+  mix: ["혼합원료 — 구성 원료별 확인", "혼합원료는 목록에 하나로 오르지 않아요 · 공급사 배합비를 받아 원료마다 원료 찾기로 확인", "mat", ""] };
+
+const ENRAW = { theanine: "테아닌", "l-theanine": "테아닌", selenomethionine: "셀레늄", "l-selenomethionine": "셀레늄", fibersol: "난소화성말토덱스트린", "난소화성 덱스트린": "난소화성말토덱스트린", steviol: "스테비올배당체", cpp: "카제인포스포펩타이드", dha: "DHA", epa: "EPA", collagen: "콜라겐", turmeric: "강황", curcumin: "강황", elderberry: "엘더베리", cranberry: "크랜베리", blueberry: "블루베리", grape: "포도", ginger: "생강", garlic: "마늘", spirulina: "스피루리나", chlorella: "클로렐라", lutein: "루테인", zinc: "아연", magnesium: "마그네슘", calcium: "칼슘", biotin: "비오틴", inulin: "이눌린", moringa: "모링가", maca: "마카", acerola: "아세로라", apple: "사과", lemon: "레몬", orange: "오렌지", mango: "망고", pomegranate: "석류", beet: "비트", carrot: "당근", broccoli: "브로콜리", soy: "대두", milk: "우유", oat: "귀리" };
+let ENOK = null;
+const cleanMat = s => String(s || "").replace(/[®™©]/g, "").replace(/^\{?[\(\[]?\s*(가|외|지|관|전|내)\s*[\)\]]\s*/, "").replace(/^\[[^\]]{1,6}\]\s*/, "").replace(/^\[[^\]]{1,6}\]\s*/, "");
+ 
+let ORN = null; const rawOf = name => { if (!window.OURRAW) return null; if (!ORN) { ORN = new Map(); for (const o of OURM) { const x = OURRAW[o.code]; if (x) ORN.set(o.name, x); } } return ORN.get(name) || null; };
+ 
+const FOODTYPE = /^(설탕|백설탕|황설탕|갈색설탕|과당|결정과당|포도당|고과당|고과당옥수수시럽|물엿|맥아당|말토오스|유당|젖당|소금|천일염|정제소금|정제수|물|주정|전분|옥수수전분|감자전분|덱스트린|말토덱스트린|난백|난황|난백분|난황분|전란분|계란|우유|탈지분유|전지분유|유청|유청분말|유청단백|버터|크림|치즈|요구르트|식초|사과식초|간장|된장|고추장|올리고당|프락토올리고당|이소말토올리고당|갈락토올리고당|자일로올리고당|당밀|조청|엿|쌀가루|밀가루|식용유|식물성유지)$/;
+function findRawName(name) {
+  const mp = rawOf(name); if (mp && mp[3] && !mp[1]) return null;   if (mp && mp[1] && !/향료|혼합/.test(mp[0])) return /^검증/.test(mp[2] || "") ? mp[1] : (findRawName0(mp[1]) || findRawName0(cleanMat(mp[1])) || mp[1]); 
+  const a = findRawName0(name); if (a) return a;
+  const c = cleanMat(name); if (c !== name) { const b = findRawName0(c); if (b) return b; }
+  if (!ENOK && NAMEIDX) { const vs = new Set([...NAMEIDX].map(x => x[1])); ENOK = Object.entries(ENRAW).filter(([, v]) => vs.has(v)).map(([k, v]) => [/[가-힣]/.test(k) ? null : new RegExp("(^|[^a-z])" + k.replace(/-/g, "\\-") + "([^a-z]|$)"), k, v]); }
+  const low = c.toLowerCase(); for (const [re, k, v] of ENOK || []) if (re ? re.test(low) : low.startsWith(k)) return v;
+  return null;
+}
+
+const revDiff = code => { const g = GJ.find(x => x.c === code); if (!g) return []; const out = [], re = /([^\n]+)\n+\| 고시[^|\n]*?시행일\(([^)]*)\)[^|\n]*\|\n\| ([^\n]+?) \|/g; let m; while ((m = re.exec(g.x))) out.push({ before: m[1].trim(), when: m[2], after: m[3].trim() }); return out; };
+function findRawName0(name) {
+  if (!NAMEIDX) {
+    const s = new Map();
+    const add = (x, orig) => { const c = String(x || "").replace(/\([^)]*\)/g, "").trim(); const o = orig || c; if (!c) return;
+      for (const v of [c, c.replace(/(나무|추출물|추출분말|분말|농축액|농축분말|가수분해물|추출액|오일|건조물)$/, "")]) { const n = norm(v); if (n.length >= 2 && (/[가-힣]/.test(n) ? true : n.length >= 6) && !s.has(n)) s.set(n, o); } };
+    ITEMS.forEach(x => add(x.name));
+    M.filter(r => !/천연향료|개별인정/.test(r.source)).forEach(r => { const nm = String(r.name).replace(/\([^)]*\)/g, "").trim(); add(nm); String(dash(r.aliases)).split(/[,/;]/).forEach(x => add(x, nm)); const lat = String(dash(r.latin)).split(/[,/;]/)[0].trim().split(/\s+/).slice(0, 2).join(" "); if (lat.length >= 8) add(lat, nm); });
+    ADD.items.forEach(x => { const nm = x.n.replace(/\*+/g, ""), ko = nm.split(/\s(?=[A-Za-z])/)[0]; add(ko); add(nm.slice(ko.length).trim(), ko); });
+    SYN.forEach(g => { const head = DISP.get(g[0]) || g[0]; g.forEach(t => { if (t.length >= 4 && !s.has(t)) s.set(t, head); }); });
+    NAMEIDX = [...s].sort((x, y) => y[0].length - x[0].length);
+  }
+  if (/lactobacillus|bifidobacterium|lactococcus|lacticaseibacillus|lactiplantibacillus|limosilactobacillus|probiotic|유산균|비피더스|plantarum|rhamnosus|acidophilus|lactis|paracasei|bifidum|longum|breve|\bcfu\b|\b\d+\s?b\b.*strain|strain/i.test(name)) return "프로바이오틱스";
+  const n = norm(coreName(name)); if (n.length < 2) return "";
+  
+  const st2 = [n]; for (let s = n, m; (m = s.match(MODPRE)) && st2.length < 6; ) { s = s.slice(m[0].length); st2.push(s); }
+  for (const [k, orig] of NAMEIDX) { if (/[가-힣]/.test(k) && k.length <= 2) { if (st2.some(s => s.startsWith(k) && !/^(당|자놀|라|키|스)/.test(s.slice(k.length)))) return orig; } else if (n.includes(k)) return orig; }
+  const c = norm(cleanName(name)); if (c.length >= 3) { for (const g of SYN) if (g.some(t => t.length >= 3 && (t === c || c.includes(t)))) return DISP.get(g[0]) || g[0]; const a = aliasMap().get(c); if (a) for (const x of a) if (/[가-힣]/.test(x)) return DISP.get(x) || x; }
+  return "";
+}
+ 
+const VF = (b, mp) => { if (!b || !mp || !mp[3] || b.mix || b.unk) return b; const ev = String(mp[2] || "").replace(/^검증:\s*/, ""), res = mp[3], x = { ...b }, fm = true;  
+  if (fm && res === "식품원료") x.food = ["ok", "circle-check", "식품원료 등재", ev];
+  else if (fm && res === "제한적") x.food = ["warn", "alert-circle", "제한적 사용 원료", ev];
+  else if (fm && res === "사용불가") x.food = ["bad", "ban", "사용 불가", ev];
+  else if (res === "미등재확인") x.food = /일반식품|목록 미수록|유가공|축산/.test(ev) ? ["ok", "bowl", "식품 (식품유형)", ev] : ["mute", "circle-minus", "목록 미등재", ev || "식품원료·첨가물 목록에 없음"];
+  else if (fm && res === "식품첨가물") x.food = ["info", "flask", "식품첨가물 품목", ev];
+  else if (res === "건기식만") { if (fm) x.food = ["mute", "circle-minus", "식품원료 목록에 없음", "건강기능식품 원료로만 등재"]; if (/고시형|공전\s*\d-\d+/.test(ev) && !/^고시형/.test(String(b.hf[2]))) x.hf = ["ok", "circle-check", "고시형 원료", ev]; else if (!b.hf[2] || /이력 없음|미등재/.test(String(b.hf[2]))) x.hf = /개별인정/.test(ev) ? ["warn", "lock", "개별인정형 원료", ev] : ["ok", "circle-check", "고시형 원료", ev]; }
+  return x; };
+function gjBrief(name) {
+  const mk = mixKind(name); if (mk && (mk.k === "flavor" || mk.k === "color" || !findRawName(name))) return { mix: mk, q: name, food: ["mute"], hf: ["mute"], g3: [], pe: 0, rc: 0, fa: 0, delay: false };
+  const k0 = findRawName(name); if (!k0) { const mp = rawOf(name); return mp ? { unk: mp[2] || mp[0] } : null; }
+  const st = k0.replace(/(추출물|추출분말|분말|농축액|농축분말|가수분해물|추출액|오일|건조물)$/, ""), k = st.length >= 2 ? st : k0; 
+  if (GJCACHE.has(k)) return VF(GJCACHE.get(k), rawOf(name));
+  const A = analyzeMat(k), hf = A.hf[0] === "bad" && (A.L.a1.length || A.L.a2.length || A.L.a3.length) ? ["warn", "alert-circle", "부위 확인 필요", "[별표 5]에 일부 부위가 제조 사용 불가로 올라 있음"] : A.hf, r = { q: k, food: A.food, hf, g3: A.g3, pe: A.pe.length, rc: safeMatch(SAFE.recall, A.qs).length, fa: safeMatch(SAFE.fail, A.qs).length, delay: A.g3.some(x => x.delay) };
+  GJCACHE.set(k, r); return VF(r, rawOf(name));
+}
+const TAGC = { ok: "green", warn: "amber", bad: "red", info: "blue", mute: "gray" };
+const gjTags = b => b && b.mix ? `<span class="tag gray">${esc(b.mix.l)}</span><span class="tag gray">${esc(MIXTXT[b.mix.k][0].split(" — ")[1])}</span>` : gjTags0(b);
+const gjTags0 = b => !b ? '<span class="tag gray">원료명 확인 필요</span>' : b.unk ? `<span class="tag gray" title="${esc(b.unk)}">원료 확인 불가</span>` : `<span class="tag ${TAGC[b.food[0]]}">${esc(b.food[2])}</span><span class="tag ${TAGC[b.hf[0]]}">${esc(b.hf[2])}</span>${b.g3.length ? `<span class="tag green">${esc(b.g3[0].code)} ${esc(one(b.g3[0].content || "").slice(0, 28))}</span>` : ""}${b.pe ? `<span class="tag orange">잔류 ${b.pe}</span>` : ""}${b.delay ? '<span class="tag orange">시행 예정 개정</span>' : ""}${b.rc ? `<span class="tag red">회수 ${b.rc}</span>` : ""}${b.fa ? `<span class="tag red">부적합 ${b.fa}</span>` : ""}`;
+
+function oursView(box, q) {
+  let kind = "", live = true, shown = 60, gen = 0;
+  box.innerHTML = `<div class="dmbar"><div class="dmseg" id="ouk" role="group"><button data-v="" aria-pressed="true">전체</button><button data-v="1" aria-pressed="false">수입</button><button data-v="0" aria-pressed="false">내자</button></div><label class="sbox" style="flex:1 1 300px">${ic("search")}<input id="ouq" placeholder="원료코드 · 자재명 · 원료명(한글·영문·다른 표기)" value="${esc(q || "")}" autocomplete="off"></label><label class="ouend"><input type="checkbox" id="oulive" checked> 단종 빼기</label></div><div id="ouo" class="out"></div>`;
+  const cell = (cls, t, tip) => t ? `<span class="tag ${cls}"${tip ? ` title="${esc(tip)}"` : ""}>${esc(t)}</span>` : '<span style="color:var(--ink-3)">—</span>';
+  const foodC = b => !b ? cell("gray", "원료명 확인 중") : b.unk ? cell("gray", "원료 확인 불가", b.unk) : b.mix ? cell("gray", {flavor:"향료",color:"색소",cap:"캡슐 기제"}[b.mix.k] || "혼합·가공", b.mix.l) : cell(TAGC[b.food[0]], String(b.food[2]).replace(/ 등재$/, "").replace(/ 품목$/, ""), b.food[3]);
+  const hfC = b => { if (!b || b.mix || b.unk) return cell(); if (b.g3.length) return cell("green", `고시형 ${b.g3[0].code}`, one(b.g3[0].content || "")); const t = String(b.hf[2] || ""); return /이력 없음|미등재|해당 없/.test(t) || !t ? cell() : cell(TAGC[b.hf[0]], t, b.hf[3]); };
+  const noteC = b => !b || b.mix || b.unk ? (b && b.mix && !/^(향료|색소|혼합·가공)$/.test(b.mix.l) ? `<span class="onote" title="${esc(b.mix.l)}">${esc(b.mix.l)}</span>` : b && b.unk ? `<span class="sm" style="color:var(--ink-3)">${esc(b.unk)}</span>` : "") : `${b.rc ? `<span class="tag red">회수 ${b.rc}</span>` : ""}${b.fa ? `<span class="tag red">부적합 ${b.fa}</span>` : ""}${b.pe ? `<span class="tag orange">잔류기준 ${b.pe}</span>` : ""}${b.delay ? '<span class="tag orange">개정 예정</span>' : ""}`;
+  const fill = my => { const tr = [...$$("#ouo tr[data-i]")].filter(x => !x.dataset.done); let k = 0; const step = () => { if (my !== gen) return; const t0 = performance.now(); while (k < tr.length && performance.now() - t0 < 30) { const x = tr[k++], o = OURM[+x.dataset.i], b = gjBrief(o.name); x.dataset.done = 1; x.children[3].innerHTML = foodC(b); x.children[4].innerHTML = hfC(b); x.children[5].innerHTML = noteC(b); x.dataset.q = matQuery(o.name); } if (k < tr.length) setTimeout(step, 0); }; step(); };
+  const draw = keep => {
+    if (!keep) shown = 60; const my = ++gen;
+    const qq = $("#ouq").value.trim(), qs = qq ? expand(qq) : [];
+    if (!OURN) OURN = OURM.map(o => norm(o.hay));
+    const hits = qq && !/^\d{3,}$/.test(qq) ? new Set(ourMatch(qs).map(o => o.code)) : null;
+    const res = []; OURM.forEach((o, i) => { if ((kind === "" || String(o.imp) === kind) && (!live || !o.end) && (!qq || o.code.includes(qq) || (hits && hits.has(o.code)))) res.push(i); });
+    const data = { name: "우리자재", head: ["원료코드", "자재명", "영문명", "구분", "원산국", "상태"], rows: res.map(i => { const o = OURM[i]; return [o.code, o.name, o.en, o.imp ? "수입" : "내자", o.co, o.end ? "단종" : ""]; }) };
+    $("#ouo").innerHTML = res.length ? `<div class="rhead"><b>${res.length.toLocaleString()}건</b><span>SAP 자재마스터 · ${esc(window.OURMAT ? window.OURMAT.asOf : "")}</span>${csvBtn("ours", data)}</div>
+      <div class="tw"><table class="t out2"><thead><tr><th>원료코드</th><th>자재명</th><th>원산국</th><th>식품</th><th>건강기능식품</th><th>참고</th></tr></thead><tbody>${res.slice(0, shown).map(i => { const o = OURM[i]; return `<tr class="clk" data-i="${i}" data-go="mat" data-q="${esc(matQuery(o.name))}" title="${esc(o.name)}${o.en && o.en !== o.name ? "\n" + esc(o.en) : ""}"><td class="code">${esc(o.code)}</td><td class="nm">${qq ? hlAny(o.name, qs) : esc(o.name)}</td><td>${esc(o.co || "—")}</td><td></td><td></td><td></td></tr>`; }).join("")}</tbody></table></div>${res.length > shown ? `<button class="more" id="oumore">더 보기 ${ic("chevron-down")}</button>` : ""}<div style="font-size:12.5px;color:var(--ink-3)">식품·건강기능식품 칸은 자재명에서 읽은 원료명으로 판정했어요. 줄을 누르면 원문 근거가 나와요.</div>`
+      : emptyBox("우리 자재에서 찾지 못했어요", "원료코드나 다른 표기로 찾아보세요.", null);
+    const mb = $("#oumore"); if (mb) mb.onclick = () => { shown += 60; draw(true); };
+    fill(my);
+  };
+  $$("#ouk button").forEach(b => b.onclick = () => { kind = b.dataset.v; $$("#ouk button").forEach(x => x.setAttribute("aria-pressed", x === b)); draw(); });
+  $("#oulive").onchange = e => { live = e.target.checked; draw(); };
+  $("#ouq").addEventListener("input", deb(() => draw(), 250)); draw(); setTimeout(() => $("#ouq")?.focus(), 0);
+}
+
+const PO = window.PODATA ? window.PODATA.rows.map(r => Object.fromEntries(window.PODATA.cols.map((c, i) => [c, r[i]]))) : [];
+
+const TEAMINFO = (window.TEAMINFO || []);
+const TEAM = TEAMINFO.map(t => t[0]);
+
+const PO_ALIAS = Object.fromEntries(TEAMINFO.map(t => [t[0], t[3]]));
+const isPerson = (by, p) => { const b = String(by || "").trim().toLowerCase(); return b === String(p).toLowerCase() || b.startsWith(String(p).toLowerCase() + "(") || (PO_ALIAS[p] || []).includes(b); };
+function vPo(v, q, sub) {
+  const m = modOf("po");
+  let me = store.get("pg_me") || "";
+  if (!me) {
+    v.innerHTML = head(m) + `<div class="panel"><div style="font-weight:700;font-size:16px;margin-bottom:10px">누구의 발주를 볼까요? <small style="font-weight:400;color:var(--ink-3)">처음 한 번만 고르면 이 PC가 기억해요</small></div><div class="recent">${TEAMINFO.map(t => `<button data-me="${esc(t[0])}" style="font-size:15px;padding:8px 16px">${esc(t[0])} <small style="color:var(--ink-3)">${esc(t[2])}</small></button>`).join("")}</div></div>`;
+    $$("[data-me]").forEach(b => b.onclick = () => { store.set("pg_me", b.dataset.me); vPo(v, q, sub); });
+    return;
+  }
+  
+  const lineDone = r => (r.q > 0 && r.gr >= r.q) || (r.done && r.gr > 0);
+  const owner = r => { if (r.ern) { const t = TEAMINFO.find(t => t[1] === r.ern); if (t) return t[0]; } return TEAM.find(p => isPerson(r.by, p)) || "~"; };
+  const POS = (() => { const g = new Map(); for (const r of PO) { if ((r.d || "") < "2026-01-01") continue;   
+ let o = g.get(r.po); if (!o) g.set(r.po, o = { po: r.po, d: r.d, by: r.by, ern: r.ern || "", lines: [] }); o.lines.push(r); if (r.d > o.d) o.d = r.d; }
+    return [...g.values()].map(o => { o.done = o.lines.every(lineDone); o.part = !o.done && o.lines.some(r => r.gr > 0); o.next = o.lines.filter(r => !lineDone(r)).map(r => r.due || r.first || "").filter(Boolean).sort()[0] || ""; o.last = o.lines.map(r => r.last || "").sort().pop() || ""; o.who = owner(o.lines[0]); return o; }); })();
+  const tab = sub === "done" ? "done" : "open"; let who = store.get("pg_powho") || "me", pick = "", shown = 40, flagOnly = store.get("pg_poflag") === "1";
+  const SUPA = new Map(); (supplierAlerts() || []).filter(a => matOfSup(a.name, a.sup.mats)).forEach(a => { const k = vnorm(a.sup.name); (SUPA.get(k) || SUPA.set(k, []).get(k)).push(a); });
+  const lineFlags = r => { const b = gjBrief((OURBY.get(r.mat) || {}).name || r.n), out = [];
+    if (b && b.hf[0] === "bad") out.push(["red", "건기식 제조 사용 불가", b.hf[3]]);
+    if (b && b.hf[2] === "부위 확인 필요") out.push(["amber", "사용 부위 확인", b.hf[3]]);
+    if (b && b.delay) { const x = b.g3.find(g => g.delay); out.push(["amber", "규격 개정 예정", x ? `${x.delay.no} ${x.delay.when}` : ""]); }
+    const sa = r.v ? SUPA.get(vnorm(r.v)) : null; if (sa && sa.length) out.push(["red", "공급업체 회수·부적합", sa.slice(0, 2).map(a => `${a.name}(${a.t === "recall" ? "회수" : "부적합"})`).join(", ")]);
+    return out; };
+  const poFlags = o => { const m = new Map(); o.lines.forEach(r => lineFlags(r).forEach(x => { if (!m.has(x[1])) m.set(x[1], x); })); return [...m.values()]; };
+  if (who !== "me" && who !== "all") who = "me";
+  v.innerHTML = head(m) + `<div class="rhead" style="margin-bottom:12px"><button class="mebtn" id="mechg">${ic("user")}${esc(me)} <small>바꾸기</small></button><div class="tabs" style="margin:0"><button data-go="po" aria-selected="${tab === "open"}">진행 중</button><button data-go="po" data-sub="done" aria-selected="${tab === "done"}">완료</button></div><div class="tabs" id="powho" style="margin:0"><button data-w="me">내 발주</button><button data-w="all">전체</button></div></div><div class="tabs" id="poteam" style="margin:-4px 0 12px"></div><div class="panel">${searchBox("poq", "PO번호 · 품목코드 · 품목명", q, null)}<div id="poo" class="out"></div></div>`;
+  const paintWho = () => $$("#powho button").forEach(b => b.setAttribute("aria-selected", b.dataset.w === who)); paintWho();
+  $("#mechg").onclick = () => { store.set("pg_me", ""); vPo(v, q, sub); };
+  const draw = keep => {
+    if (!keep) shown = 40;
+    const qq = $("#poq").value.trim(), qs = qq ? expand(qq) : [], digits = /^\d{4,}$/.test(qq);
+    const inTab = o => tab === "open" ? !o.done : o.done;
+    const base = POS.filter(inTab);
+    if (who === "all") { const cnt = {}; base.forEach(o => cnt[o.who] = (cnt[o.who] || 0) + 1);
+      $("#poteam").innerHTML = [["", "모두", base.length], ...TEAM.map(p => [p, p, cnt[p] || 0]), ["~", "팀 밖·미기재", cnt["~"] || 0]].map(([k, n, c]) => `<button data-p="${esc(k)}" aria-selected="${pick === k}">${esc(n)}</button>`).join("");
+      $$("#poteam button").forEach(b => b.onclick = () => { pick = b.dataset.p; draw(); });
+    } else $("#poteam").innerHTML = "";
+    const person = who === "me" ? me : pick;
+    let rows = base.filter(o => (!person || o.who === person) && (!qq || (digits ? (o.po.includes(qq) || o.lines.some(r => r.mat.includes(qq))) : o.lines.some(r => qs.some(t => norm(r.n + "|" + ((OURBY.get(r.mat) || {}).name || "")).includes(t))))));
+    if (flagOnly) rows = rows.filter(o => poFlags(o).length);
+    rows.sort((a, b) => tab === "open" ? (a.next || "9").localeCompare(b.next || "9") : (b.last || b.d).localeCompare(a.last || a.d));
+    const data = { name: `발주_${person || "전체"}_${tab === "open" ? "진행" : "완료"}`, head: ["PO번호", "항번", "담당", "PO일자", "품목코드", "품목명", "PO수량", "입고수량", "미입고", "단위", "납품일", "최종입고일", "상태", "식품원료", "건기식", "잔류농약 수", "공전 확인 필요"],
+      rows: rows.flatMap(o => o.lines.map(r => { const b = gjBrief((OURBY.get(r.mat) || {}).name || r.n); return [o.po, r.it, o.who === "~" ? r.by : o.who, r.d, r.mat, r.n, r.q, r.gr, r.open, r.un, r.due || r.first, r.last, lineDone(r) ? "입고 완료" : r.gr > 0 ? "부분 입고" : "입고 대기", b ? b.food[2] : "", b ? b.hf[2] : "", b ? b.pe : "", lineFlags(r).map(x => x[1] + (x[2] ? ` (${x[2]})` : "")).join(" / ")]; })) };
+    $("#poo").innerHTML = rows.length ? `<div class="rhead"><b>${who === "me" ? "내 발주" : "전체"}</b><span>${who === "me" ? esc(me) : pick === "~" ? "팀 밖·미기재" : pick ? esc(pick) : "전체"} · ${tab === "open" ? "다음 납품일 빠른 순" : "최근 입고 순"}</span><label class="chk" style="margin-left:auto"><input type="checkbox" id="poflag" ${flagOnly ? "checked" : ""}> 공전 확인 필요만</label>${csvBtn("po", data)}</div>
+      <div class="items" style="grid-template-columns:1fr">${rows.slice(0, shown).map(o => { const fl = poFlags(o); return `<div class="item${fl.some(x => x[0] === "red") ? " flag-red" : fl.length ? " flag-amber" : ""}"><div class="h">${fl.map(x => `<span class="tag ${x[0]}" title="${esc(x[2] || "")}">${ic(x[0] === "red" ? "alert-triangle" : "alert-circle")}${esc(x[1])}</span>`).join("")}<span class="nm">PO ${digits ? hl(o.po, qq) : esc(o.po)}</span><span class="tag ${o.done ? "green" : o.part ? "amber" : "sky"}">${o.done ? "입고 완료" : o.part ? "부분 입고" : "입고 대기"}</span><span class="id">PO ${esc(o.d)}${o.next && !o.done ? ` · 다음 납품 ${esc(o.next)}` : ""}${o.done && o.last ? ` · 입고 ${esc(o.last)}` : ""}${who === "all" ? ` · <b>${esc(o.who === "~" ? (o.by || "미기재") : o.who)}</b>` : ""}</span></div>
+        <div class="tw" style="margin-top:6px"><table class="t"><tbody>${o.lines.sort((a, b) => a.it.localeCompare(b.it, undefined, { numeric: true })).map(r => { const om = OURBY.get(r.mat), bb = gjBrief((om || {}).name || r.n); return `<tr><td class="code" style="width:60px">${esc(r.it)}</td><td><div class="nm" style="font-weight:700;white-space:normal">${!digits && qq ? hlAny(r.n, qs) : esc(r.n)}</div><div class="sm" style="color:var(--ink-3)">${digits ? hl(r.mat, qq) : esc(r.mat)}${om ? ` · ${esc(om.co || "")} ${om.imp ? "수입" : "내자"}` : ""} · 납품 ${esc(r.due || r.first || "-")}</div></td><td class="sm" style="white-space:nowrap">${r.q.toLocaleString()} ${esc(r.un)}<div style="color:${lineDone(r) ? "var(--green)" : "var(--orange)"}">${lineDone(r) ? "입고 " + esc(r.last || "완료") : r.gr > 0 ? `입고 ${r.gr.toLocaleString()} · 남은 ${r.open.toLocaleString()}` : "입고 대기"}</div></td><td class="sm tagcell">${gjTags(bb ? Object.assign({}, bb, { rc: 0, fa: 0 }) : bb)}${lineFlags(r).filter(x => x[1] === "공급업체 회수·부적합").map(x => `<div class="sm" style="color:var(--red,#c0392b)">${ic("alert-triangle")}${esc(vname(r.v))}: ${esc(x[2])}</div>`).join("")}${bb ? `<button class="lnk4" data-go="mat" data-q="${esc(bb.q)}">공전 보기</button>` : ""}</td></tr>`; }).join("")}</tbody></table></div></div>`; }).join("")}</div>
+      ${rows.length > shown ? `<button class="more" id="pomore">더 보기 ${ic("chevron-down")}</button>` : ""}
+      <div style="font-size:12.5px;color:var(--ink-3)">${TT("po_src", "SAP · ")}${esc(window.PODATA.asOf)} 기준 · 2026년 PO부터 · 품목이 모두 입고되면 완료, 하나라도 남으면 진행 중 · 담당은 ${PO.some(r => r.ern) ? "PO 생성자 사번 기준" : "SAP 오더생성인 칸 기준(사번 연결 준비 중)"} · 단가·공급업체 미포함</div>`
+      : emptyBox(tab === "open" ? "진행 중인 발주가 없어요" : "완료된 발주가 없어요", "전체로 바꾸거나 PO번호로 찾아보세요.", null);
+    if ($("#poflag")) $("#poflag").onchange = e => { flagOnly = e.target.checked; store.set("pg_poflag", flagOnly ? "1" : "0"); draw(); };
+    const mb = $("#pomore"); if (mb) mb.onclick = () => { shown += 40; draw(true); };
+  };
+  $$("#powho button").forEach(b => b.onclick = () => { who = b.dataset.w; store.set("pg_powho", who); pick = ""; paintWho(); draw(); });
+  $("#poq").addEventListener("input", deb(() => draw(), 300)); draw();
+}
+
+const vname = s => String(s || "").replace(/^\s*\d{5,}\s+/, "").trim();
+const vnorm = s => vname(s).replace(/\((구|사용)[^)]*\)|\([A-Za-z][^)]*\)/g, "").replace(/\(주\)|㈜|\(유\)|주식회사|유한회사|농업회사법인|영농조합법인|\s|[.,·()\-]/g, "").toLowerCase();
+
+let OURSUP = null;
+
+let SUPINFO = null;
+
+const SIDO = [["서울","서울"],["부산","부산"],["대구","대구"],["인천","인천"],["광주","광주"],["대전","대전"],["울산","울산"],["세종","세종"],["경기","경기"],["강원","강원"],["충청북","충북"],["충북","충북"],["충청남","충남"],["충남","충남"],["전라북","전북"],["전북","전북"],["전라남","전남"],["전남","전남"],["경상북","경북"],["경북","경북"],["경상남","경남"],["경남","경남"],["제주","제주"]];
+
+const regionOf = a => { const t = String(a || "").replace(/[(),]/g, " ").split(/\s+/).filter(Boolean); let sd = "", sg = "", i0 = 0;
+  for (let i = 0; i < Math.min(t.length, 2); i++) { const s = SIDO.find(([p]) => t[i].startsWith(p)); if (s) { sd = s[1]; i0 = i + 1; break; } }
+  const sg2 = new Set(); for (let i = i0; i < Math.min(t.length, i0 + 4); i++) { const m = t[i].match(/^([가-힣]{1,6})(시|군|구|읍|면)$/); if (m) sg2.add(m[1]); }
+  return sd || sg2.size ? { sd, sg: sg2 } : null; };
+
+const sameRegion = (a, b) => !!(a && b) && (!a.sd || !b.sd || a.sd === b.sd) && (a.sg.size && b.sg.size ? [...a.sg].some(x => b.sg.has(x)) : !!(a.sd && b.sd));
+const supInfo = () => { if (SUPINFO) return SUPINFO; supInfo.B = null; SUPINFO = new Map(); const A = (window.SUPM && SUPM.addr) || {};
+  const add = (code, nm, txt) => { const k = vnorm(nm); if (k.length < 2) return; const o = SUPINFO.get(k) || []; const reg = regionOf(A[code]); if (!o.some(e => e.k0 === txt)) o.push({ k0: txt, txt: reg ? txt + " · " + String(A[code]).split(/\s+/).slice(0, 3).join(" ") : txt, reg }); SUPINFO.set(k, o); };
+  if (window.SUPM) for (const [c, nm, kind, live] of SUPM.rows) add(c, nm, `${vname(nm)}${vcode(c)} · ${live.length ? live.slice(0, 3).join(", ") + (live.length > 3 ? " 외" : "") : "SAP 등록 거래처(현재 사용 자재 없음)"}`);
+  const P = window.PODATA; if (P && P.cols.includes("v")) { const iv = P.cols.indexOf("v"); P.rows.forEach(x => { const m = String(x[iv]).trim().match(/^(\d+)\s+(.*)$/); if (m) add(m[1], m[2], `${vname(m[2])} (${m[1]}) · 2026 발주`); }); }
+  OURSUP = [...SUPINFO.keys()]; return SUPINFO; };
+const SUPWC = new Map();
+ 
+function supReset() { try { SUPWC.clear(); SUPMC.clear(); if (IMIDX_L && window.IMIDX) { IMIDX_L.supIm = new Array(IMIDX.D.im.length); IMIDX_L.supMf = new Array(IMIDX.D.mf.length); } } catch (_) {} }
+const supWhy = co => { if (SUPWC.has(co)) return SUPWC.get(co); const w = supWhy0(co); SUPWC.set(co, w); return w; };
+
+const supBase = k => String(k || "").replace(/(제?\d*공장|[가-힣]{0,4}(지점|사업장|센터|본사|공장)\d*)$/, "");
+ 
+ 
+const supTxt = (c, nm, live) => `${vname(nm)} (${c}) · ${live.length ? live.slice(0, 3).join(", ") + (live.length > 3 ? " 외" : "") : "SAP 등록 거래처(현재 사용 자재 없음)"}`;
+const supAliasMap = () => { if (supAliasMap.M) return supAliasMap.M; const M = supAliasMap.M = new Map(), AL = window.SUPALIAS || {}; if (!window.SUPM) return M; const R = new Map(SUPM.rows.map(r => [r[0], r])); for (const [c, names] of Object.entries(AL)) { const r = R.get(c); if (!r) continue; for (const nm of names) if (/[가-힣]/.test(nm)) { const k = vnorm(nm); if (k.length >= 2) M.set(k, (M.get(k) || []).concat({ k0: c, txt: supTxt(r[0], r[1], r[3]), reg: null })); } } return M; };
+const supAlias = k => { const M = supAliasMap(); for (let L = k.length; L >= 2; L--) { const p = k.slice(0, L); if (!M.has(p)) continue; const rest = k.slice(L); if (siteOK(L, rest)) return M.get(p); } return null; };
+const SITE = /^[가-힣]{0,4}?(제?\d*공장|\d*공장|지점|사업장|본사|물류센터)\d*$/;
+let SUPBD = null, SUPADDR = "";
+const SUPREG = new Set("서울 부산 대구 인천 광주 대전 울산 세종 경기 수원 성남 안산 안양 평택 화성 오산 이천 여주 김포 파주 양주 포천 용인 시흥 군포 의왕 하남 광명 고양 구리 안성 기흥 강원 춘천 원주 강릉 횡성 홍천 철원 충북 청주 충주 제천 음성 진천 오송 오창 괴산 증평 옥천 영동 단양 충남 천안 아산 공주 보령 서산 논산 당진 금산 예산 홍성 청양 전북 전주 익산 군산 정읍 남원 김제 완주 순창 고창 임실 진안 부안 전남 목포 여수 순천 나주 광양 담양 장성 영암 해남 경북 포항 경주 김천 안동 구미 영주 영천 상주 문경 경산 칠곡 의성 영양 청송 경남 창원 진주 통영 사천 김해 밀양 거제 양산 함안 거창 하동 산청 함양 칠서 제주".split(" "));    
+const bdOf = s => { const b = new Set(); let p = 0; for (const t of vname(s).replace(/\(주\)|㈜|\(유\)/g, " ").split(/[\s()]+/)) { const v = vnorm(t); if (v) { p += v.length; b.add(p); } } return b; };
+ 
+const siteOK = (L, rest) => !rest || (SITE.test(rest) && ((SUPBD && SUPBD.has(L)) || /^(제?\d*공장)\d*$/.test(rest) || (L >= 3 && (() => { const m = rest.match(/^([가-힣]{2,4}?)(제?\d*공장|지점|사업장)/); return !!(m && (SUPREG.has(m[1].slice(0, 2)) || (L >= 5 && SUPADDR && SUPADDR.includes(m[1].slice(0, 2))))); })())));
+const supExact = k => { const I = supInfo(); if (!supInfo.B) { supInfo.B = new Map(); for (const s of OURSUP) if (s.length >= 4) supInfo.B.set(s, (supInfo.B.get(s) || []).concat(I.get(s)));
+      if (window.SUPM) for (const [c, nm] of SUPM.rows) { const t = vname(nm).replace(/\(주\)|㈜|\(유\)/g, " ").trim().split(/\s+/); if (t.length < 2 || !SITE.test(vnorm(t[t.length - 1]))) continue; const b = vnorm(t.slice(0, -1).join(" ")), full = I.get(vnorm(nm)); if (b.length >= 4 && full) supInfo.B.set(b, (supInfo.B.get(b) || []).concat(full)); } }
+  for (let L = k.length; L >= 4; L--) { const p = k.slice(0, L); if (!supInfo.B.has(p)) continue; const rest = k.slice(L); if (siteOK(L, rest)) return supInfo.B.get(p); } return null; };
+ 
+const supForm = s => /유한책임회사/.test(s) ? "LLC" : /유한회사|\(유\)/.test(s) ? "유한" : /영농조합|영어조합/.test(s) ? "영농" : /협동조합|농협/.test(s) ? "조합" : /주식회사|\(주\)|㈜/.test(s) ? "주식" : "";
+const supSdOf = a => { const r = regionOf(a); return r && r.sd || ""; };
+const supBaseK = k => String(k || "").replace(/(제?\d*공장|[가-힣]{0,4}(지점|사업장|센터|본사|공장|점))\d*$/, "");
+const supSure = (co, list, addr, formOnly) => { if (!list) return null; const f2 = supForm(co), amb = !formOnly && window.COAMB && COAMB[supBaseK(vnorm(co))], ssd = amb ? supSdOf(addr) : "";
+  const r = list.filter(e => { const m = String(e.txt).match(/^(.*) \((\d+)\) ·/); if (!m) return true; const f1 = supForm(m[1]); if (f1 && f2 && f1 !== f2) return false; if (window.SUPDOUBT && (SUPDOUBT[m[2]] || []).some(x => vnorm(x) === vnorm(co))) return !!formOnly; if (!amb) return true; const sa = (window.SUPM && SUPM.addr[m[2]]) || ""; const sd = /[가-힣]/.test(sa) ? supSdOf(sa) : ""; return !!(sd && ssd && sd === ssd); });
+  return r.length ? r : null; };
+const supWhy0 = co => { const I = supInfo(), k = vnorm(co); if (k.length < 2) return null; SUPBD = bdOf(co); SUPADDR = (typeof coInfo === "function" && coInfo(co) || [""])[0] || ""; { const al = supAlias(k); if (al) return [...new Set(al.map(e => e.txt))]; const ex = supSure(co, supExact(k), SUPADDR); if (ex) return [...new Set(ex.map(e => e.txt))]; } if (window.SUPM && SUPM.src === "rdb") { const tk = vname(co).replace(/\((본점|본사|지점|[^)]*공장)\)/g, " ").replace(/\(주\)|㈜|\(유\)|주식회사|유한회사|농업회사법인|영농조합법인/g, " ").trim().split(/\s+/); if (tk.length > 1 && SITE.test(vnorm(tk[tk.length - 1]))) tk.pop(); const b = vnorm(tk.join(" "));   if (b.length >= 2 && I.get(b)) { if (b.length <= 3 && window.COAMB && COAMB[b] && !rdbPlaceOK(b, SUPADDR) && !rdbEvid(b, co) && !rdbSiteOf(b, co)) return null;   return [...new Set(I.get(b).map(e => e.txt))]; } }   const ci = typeof coInfo === "function" ? coInfo(co) : null, reg = ci ? regionOf(ci[0]) : ""; if (!reg) return null;
+  const hit = OURSUP.filter(s => supSame(s, k)).flatMap(s => I.get(s)).filter(e => e.reg ? sameRegion(e.reg, reg) : false); return hit.length ? [...new Set(hit.map(e => e.txt))] : null; };
+const isOurSup = co => !!supWhy(co);
+ 
+const isOurAny = co => !!supWhy(co) || !!supMaybe(co);
+ 
+const SUPMC = new Map();
+const supMaybe = co => { if (SUPMC.has(co)) return SUPMC.get(co); let r = null; const k = vnorm(co); if (k.length >= 2 && !supWhy(co)) { const I = supInfo(); SUPBD = bdOf(co); SUPADDR = (typeof coInfo === "function" && coInfo(co) || [""])[0] || ""; { const e = supSure(co, I.get(k) || supExact(k), "", true); if (e) { r = [...new Set(e.map(x => x.txt))]; SUPMC.set(co, r); return r; } } SUPADDR = ""; for (let L = Math.min(k.length, 3); L >= 2; L--) { const p = k.slice(0, L); if (!I.has(p)) continue; if (siteOK(L, k.slice(L))) { r = [...new Set(I.get(p).map(e => e.txt))]; break; } } } SUPMC.set(co, r); return r; };
+ 
+let FGRP = null;
+const fGroupOf = mf => { if (!window.SUPGROUP || !window.SUPM) return null; if (!FGRP) { FGRP = new Map(); const R = new Map(SUPM.rows.map(r => [r[0], r])); for (const [c, names] of Object.entries(SUPGROUP)) { const r = R.get(c); if (!r) continue; for (const nm of names) { const j = fkey(nm).j; FGRP.set(j, (FGRP.get(j) || []).concat(supTxt(r[0], r[1], r[3]))); } } } const v = FGRP.get(fkey(mf).j); return v ? [...new Set(v)].join("\n") : null; };
+const supMark = (t, w, kind) => kind === "G" ? `<b class="ourg" title="계열사 — 거래 업체와 같은 그룹의 다른 법인 · ${esc(w)}">${t}</b>` : kind === "M" ? `<b class="ourm" title="확인 필요 — 이름이 같은 SAP 거래처가 있지만 같은 회사인지 주소로 확인 안 됨 · ${esc(w)}">${t}</b>` : t;
+ 
+const supSame = (s, k) => { if (s === k) return true; const [a, b] = s.length <= k.length ? [s, k] : [k, s]; if (a.length < 2 || !b.startsWith(a) || b !== k) return false; return siteOK(a.length, b.slice(a.length)); };
+const fixLife = s => String(s || "").replace(/제조[이알시징잉질링]로부터/g, "제조일로부터").replace(/제조로부터/g, "제조일로부터");
+const supTag = co => "";    
+const coN = (co, t) => { const w = supWhy(co); if (w) return `<b class="ours"${rdbAt(w)} title="거래 업체 · ${esc(w.slice(0, 3).join("\n"))}${rdbAt(w) ? "\n누르면 연락처" : ""}">${t}</b>`; const m = supMaybe(co); return m ? supMark(t, m.slice(0, 3).join("\n"), "M") : t; };
+
+const FINT = /음료|과자|캔디|빵|떡|면$|김치|소스|조미|즉석|어묵|만두|커피|절임|조림|건어포|김$|크림|젓갈|초콜릿|잼|두유|두부|장$|빙과|간편조리|묵류|카레|커리|차$|주$|아이스|시리얼|햄|소시지|드레싱|마요네즈|껌|체중조절|도시락|식사대용|유산균음료|발효유|아이스크림/;
+const FLAVT = /향료|향미유|색소/;
+const FLAVN = /향\s*(분말|오일|베이스|액|$)|향\s+|향(콩크|코톤|파우더|에센스|엑스)|향\s*[\d(#A-Za-z]|맛\s*(분말|베이스|시즈닝|$)|flavou?r|색소/i;
+const domScore = (r, q) => { if (!/향|맛|색소|flavou?r/i.test(q || "") && (FLAVT.test(r.t || "") || FLAVN.test(r.n || ""))) return 2; return (FINT.test(r.t || "") && !/베이스|농축/.test(r.t || "")) || FINN.test(r.n || "") ? 1 : 0; };
+const FINN = /그래놀라|크런치|시리얼|젤리|쿠키|스낵|과자|라떼|드링크|음료|워터|주스|에이드|스무디|아이스|바$|볼$|빵|케이크|떡|캔디|사탕|초콜릿|껌|두유|커피|스틱$|소스|드레싱/;
+
+const RAWISSUE = /농약|중금속|납|카드뮴|비소|수은|세균|대장균|곰팡이|아플라톡신|이물|부위|허용되지|방사능|벤조피렌|잔류|미생물|살모넬라|리스테리아|이산화황|산가|과산화물|타르색소|미승인|사용 ?불가|부적합 ?원료|기준 ?초과/;
+const safeRaw = (k, r, T) => k === "부적합" ? matchW(T, r[1] + "|" + r[3]) : (matchW(T, r[1]) && !FINT.test(r[4] || "") && !FLAVT.test(r[4] || "") && RAWISSUE.test(r[5] || ""));
+
+const domProgT = () => { const p = window.DOMIDX && DOMIDX.prog; if (!p) return "일부"; return [p.food && `제품 ${Math.round(p.food[0] / p.food[1] * 100)}%`, p.raw && `원재료 ${Math.round(p.raw[0] / p.raw[1] * 100)}%`].filter(Boolean).join(" · ") + " 받음"; };
+
+const SRC = { hf: ["건기식 공전", "https://www.law.go.kr/행정규칙/건강기능식품의기준및규격"], food: ["식품공전", "https://www.law.go.kr/행정규칙/식품의기준및규격"], add: ["식품첨가물공전", "https://www.law.go.kr/행정규칙/식품첨가물의기준및규격"], ind: ["기능성 원료 인정 규정", "https://www.law.go.kr/행정규칙/건강기능식품기능성원료및기준규격인정에관한규정"], dom: ["식품안전나라 국내식품", "https://www.foodsafetykorea.go.kr/portal/specialinfo/searchInfoProduct.do?menu_grp=MENU_NEW04&menu_no=2815"] };
+const srcLinks = ks => ks.map(k => `<a href="${SRC[k][1]}" target="_blank" rel="noopener">${SRC[k][0]} ${ic("external-link")}</a>`).join("");
+function supplierAlerts() {
+  const P = window.PODATA; if (!P || !P.cols.includes("v")) return null;
+  const iv = P.cols.indexOf("v"), im = P.cols.indexOf("n"), id = P.cols.indexOf("d"), sup = new Map();
+  for (const r of P.rows) { const k = vnorm(r[iv]); if (k.length < 2) continue; const o = sup.get(k) || { name: vname(r[iv]), mats: new Set(), last: "" }; o.mats.add(r[im]); if ((r[id] || "") > o.last) o.last = r[id]; sup.set(k, o); }
+  const since = new Date(Date.now() - 365 * 86400e3).toISOString().slice(0, 10), out = [];
+  const hit = co => { if (!co || /\*/.test(co)) return null; const k = vnorm(co); if (k.length < 2) return null; if (sup.has(k)) return sup.get(k); for (const [s, o] of sup) if (s.length >= 4 && k.length >= 4 && (s.includes(k) || k.includes(s))) return o; return null; };
+  SAFE.fail.forEach(r => { if (r[0] >= since) { const o = hit(r[2]); if (o) out.push({ t: "fail", d: r[0], name: r[1], sub: `${r[4]} ${r[5]}${r[6] ? ` (기준 ${r[6]})` : ""}`, sup: o }); } });
+  SAFE.recall.forEach(r => { if (r[0] >= since) { const o = hit(r[2]); if (o) out.push({ t: "recall", d: r[0], name: r[1], sub: `${r[5]} · ${r[6]}`, sup: o }); } });
+  return out.sort((a, b) => b.d.localeCompare(a.d));
+}
+function ourAlerts() {
+  if (!OURM.length) return [];
+  const cores = new Map(); 
+  for (const o of OURM) { if (o.end) continue; const c = norm(coreName(o.name).replace(/(분말|추출물|추출분말|농축액|농축분말|파우더|엑기스|오일|유|추출액|건조)+$/, "")); if (c.length >= 3 && /[가-힣]/.test(c)) cores.set(c, (cores.get(c) || 0) + 1); }
+  const since = new Date(Date.now() - 90 * 86400e3).toISOString().slice(0, 10), out = [];
+  const hit = name => { const n = norm(name); for (const [c, k] of cores) if (n.includes(c)) return [c, k]; return null; };
+  SAFE.fail.forEach(r => { if (r[0] >= since) { const h = hit(r[1]); if (h) out.push({ t: "fail", d: r[0], name: r[1], sub: `${r[4]} ${r[5]} (기준 ${r[6]}) · ${r[2]}`, core: h[0], n: h[1] }); } });
+  SAFE.recall.forEach(r => { if (r[0] >= since) { const h = hit(r[1]); if (h) out.push({ t: "recall", d: r[0], name: r[1], sub: `${r[5]} · ${r[6]} · ${r[2]}`, core: h[0], n: h[1] }); } });
+  ITEMS.filter(x => x.delay).forEach(x => { const c = norm(x.name.replace(/(추출물|분말)$/, "")); const k = OURM.filter(o => !o.end && norm(o.hay).includes(c)).length; if (c.length >= 2 && k) out.push({ t: "rev", d: "", name: x.name, sub: `${x.delay.no} · ${x.delay.when}`, core: x.name, n: k }); });
+  return out.sort((a, b) => (a.t === "rev") - (b.t === "rev") || (b.d || "").localeCompare(a.d || ""));
+}
+function alertTile() {
+  const A = supplierAlerts(); if (!A) return "";
+  const L = { fail: ["red", "검사 부적합", "fail"], recall: ["red", "회수·판매중지", "recall"] };
+  return `<section class="tile t-alert"><h3>${ic("alert-triangle")}우리 공급업체 회수·부적합<small>최근 1년 · 2026년 발주 공급업체 기준</small></h3>${A.length ? A.slice(0, 6).map(a => `<button class="arow" data-go="prod" data-sub="${L[a.t][2]}" data-q="${esc(a.name)}"><span class="tag ${L[a.t][0]}">${L[a.t][1]}</span><span class="n">${esc(a.name)}</span><span class="m">${esc(a.sub)} · ${fmtDate(a.d)}</span><span class="k" title="${esc([...a.sup.mats].slice(0, 8).join(", "))}">공급업체 ${esc(a.sup.name)}</span></button>`).join("") + (A.length > 6 ? `<div class="foot2">외 ${A.length - 6}건 — 제품 사례의 회수·부적합 탭에서 업체명으로 찾기</div>` : "") : `<div style="font-size:14px">최근 1년 동안 우리 공급업체의 회수·판매중지·검사 부적합이 없어요.</div>`}<div class="foot2">식약처 회수·판매중지·검사 부적합의 업체명을 SAP 발주 공급업체와 맞춰 본 결과예요(업체명이 가려진 건은 제외)</div></section>`;
+}
+function alertTileOld() {
+  const A = ourAlerts(); if (!A.length) return "";
+  const L = { fail: ["red", "검사 부적합", "prod", "fail"], recall: ["red", "회수·판매중지", "prod", "recall"], rev: ["orange", "시행 예정 개정", "spec", ""] };
+  return `<section class="tile t-alert"><h3>${ic("alert-triangle")}우리 자재 관련 알림<small>최근 90일 · ${A.length}건</small></h3>${A.slice(0, 6).map(a => `<button class="arow" data-go="${L[a.t][2]}" ${L[a.t][3] ? `data-sub="${L[a.t][3]}"` : ""} data-q="${esc(a.t === "rev" ? a.name : a.name)}"><span class="tag ${L[a.t][0]}">${L[a.t][1]}</span><span class="n">${esc(a.name)}</span><span class="m">${esc(a.sub)}</span><span class="k" data-go="mat" data-sub="ours" data-q="${esc(a.core)}">우리 자재 ${a.n}건</span></button>`).join("")}${A.length > 6 ? `<div class="foot2">외 ${A.length - 6}건 — 제품 사례의 회수·부적합 탭에서 전체 보기</div>` : ""}</section>`;
+}
+
+const prodTabs = t => `<div class="tabs">${[["hf", "품목제조신고·보고", "package"], ["recall", `회수·판매중지 ${SAFE.recall.length}`, "alert-octagon"], ["fail", `검사 부적합 ${SAFE.fail.length}`, "alert-triangle"]].map(([k, n, i]) => `<button ${k === "hf" ? 'data-go="prod"' : `data-go="prod" data-sub="${k}"`} aria-selected="${t === k}">${ic(i)}${n}</button>`).join("")}</div>`;
+const safeMatch = (list, qs) => list.filter(r => qs.some(t => norm(r[1] + "|" + r[2]).includes(t)));
+
+let SUPS = null;
+function supList() {
+  if (SUPS) return SUPS; const P = window.PODATA; if (!P || !P.cols.includes("v")) return (SUPS = []);
+  const iv = P.cols.indexOf("v"), im = P.cols.indexOf("n"), M2 = new Map();
+  for (const r of P.rows) { const raw = String(r[iv] || ""); const k = vnorm(raw); if (k.length < 2) continue; const o = M2.get(k) || { code: (raw.match(/^\s*(\d{4,})/) || [])[1] || "", name: vname(raw), k, mats: new Set() }; o.mats.add(r[im]); M2.set(k, o); }
+  return (SUPS = [...M2.values()]);
+}
+const supTag2 = co => { const o = supOf(co); return o ? ` <span class="tag teal" title="${esc([...o.mats].slice(0, 8).join("\n"))}">우리 공급업체${o.code ? " " + esc(o.code) : ""} · 받는 자재 ${o.mats.size}</span>` : ""; };
+function supOf(co) { if (!co || /\*/.test(co)) return null; const k = vnorm(co); if (k.length < 2) return null; for (const o of supList()) if (o.k === k || (o.k.length >= 4 && k.length >= 4 && (o.k.includes(k) || k.includes(o.k)))) return o; return null; }
+function safeOurs(co) { const w = typeof supWhy === "function" ? supWhy(co) : null; if (!w || !w.length) return null; const code = (String(w[0]).match(/\((\d{4,})\)/) || [])[1] || ""; const row = code && window.SUPM ? SUPM.rows.find(x => String(x[0]) === code) : null; return { w: w.join("\n"), code, mats: row ? (row[3] || []).filter(Boolean) : [] }; }
+function safeOursCell(co) { const s = safeOurs(co); if (!s) return "<span style=\"color:var(--ink-3)\">—</span>"; const m = [...new Set(s.mats)]; return `<b class="ours"${rdbAt(s.w)} title="${esc((m.length ? "받는 자재: " + m.slice(0, 10).join("\n") : "지금 받는 자재 없음") + "\n" + s.w)}">거래 업체</b>${s.code ? `<div style="margin-top:3px;font-size:11.5px;color:var(--ink-3)">SAP ${esc(s.code)}</div>` : ""}`; }
+function safeView(v, q, kind) {
+  const m = modOf("prod"), isR = kind === "recall", list = isR ? SAFE.recall : SAFE.fail;
+  const hasSup = !!window.SUPM || supList().length > 0;
+  v.innerHTML = head(m) + prodTabs(kind) + `<div class="panel">${searchBox("sfq", isR ? "제품명 · 업체 · 회수 사유" + (hasSup ? " · 공급업체 코드" : "") : "제품명 · 업체 · 검사 항목" + (hasSup ? " · 공급업체 코드" : ""), q, null)}${hasSup ? `<div style="margin-top:8px;font-size:13px"><label class="supchk" style="cursor:pointer"><input type="checkbox" id="sfour"> 거래 업체만</label></div>` : ""}<div id="sfo" class="out"></div></div>`;
+  if ($("#sfour")) $("#sfour").onchange = () => $("#sfq").dispatchEvent(new Event("input"));
+  if (!DOMIDX || !DOMCO || !PRODR) loadDomYears([]).then(() => loadDomCo()).then(() => new Promise(res => loadProd(res))).then(() => {   SUPWC.clear(); $("#sfq") && $("#sfq").dispatchEvent(new Event("input")); });  
+  bindSearch("sfq", () => {
+    const qq = $("#sfq").value.trim(), qs = qq ? expand(qq) : [];
+    const code = /^\d{4,}$/.test(qq) ? supList().find(o => o.code === qq) : null, our = $("#sfour")?.checked;
+    let rows = code ? list.filter(r => supOf(r[2]) === code) : !qq ? list : list.filter(r => qs.some(t => norm(r.join("|")).includes(t)));
+    if (our) rows = rows.filter(r => safeOurs(r[2]));
+    const showOurs = hasSup;
+    const head2 = isR ? ["등록일", "제품명", "업체", "구분", "품목", "회수 사유", "등급", "소비기한", "품목보고번호"] : ["등록일", "제품명", "업체", "품목", "검사 항목", "결과", "기준", "검사기관", "품목보고번호"];
+    const data = { name: isR ? "회수판매중지" : "검사부적합", head: head2, rows };
+    $("#sfo").innerHTML = rows.length ? `${code ? `<div class="note gray" style="margin-bottom:8px">공급업체 ${esc(code.code)} ${esc(code.name)} — 받는 자재 ${code.mats.size}종</div>` : qq ? synLine(qq, qs) : ""}<div class="rhead"><b>${qq ? "" : "최근 "}${rows.length.toLocaleString()}건</b><span>등록일 최근순</span>${csvBtn(kind, data)}</div>
+      <div class="tw"><table class="t sft"><thead><tr>${isR ? "<th>등록일</th><th>제품명 · 업체</th><th>사유</th><th>등급</th>" : "<th>등록일</th><th>제품명 · 업체</th><th>검사 항목</th><th>결과 / 기준</th>"}${showOurs ? "<th>우리 관련</th>" : ""}</tr></thead><tbody>${rows.slice(0, 300).map(r => isR
+        ? `<tr><td class="sm">${esc(r[0])}</td><td><div class="nm" style="font-weight:700">${hlAny(r[1], qs)}</div><div class="sm" style="color:var(--ink-3)">${hlAny(r[2], qs)} · ${esc(r[3] || r[4])}</div></td><td class="sm">${hlAny(r[5], qs)}</td><td><span class="tag ${/1/.test(r[6]) ? "red" : /2/.test(r[6]) ? "orange" : "amber"}" style="white-space:nowrap">${esc(r[6] || "-")}</span></td>${showOurs ? `<td class="sm">${safeOursCell(r[2])}</td>` : ""}</tr>`
+        : `<tr><td class="sm">${esc(r[0])}</td><td><div class="nm" style="font-weight:700">${hlAny(r[1], qs)}</div><div class="sm" style="color:var(--ink-3)">${hlAny(r[2], qs)} · ${esc(r[3])}</div></td><td class="sm">${hlAny(r[4], qs)}</td><td class="sm"><b style="color:var(--red)">${esc(r[5])}</b><div style="color:var(--ink-3)">기준 ${esc(r[6])}</div></td>${showOurs ? `<td class="sm">${safeOursCell(r[2])}</td>` : ""}</tr>`).join("")}</tbody></table></div>${rows.length > 300 ? `<div style="font-size:13px;color:var(--ink-3)">300건만 표시 — 전체는 엑셀로 저장</div>` : ""}<div style="font-size:12.5px;color:var(--ink-3)">식품안전나라 ${isR ? "회수·판매중지 정보" : "검사 부적합 정보"} · ${esc(SAFE.asOf || "")} 수집 · 매일 갱신</div>`
+      : emptyBox("찾지 못했어요", "제품명·업체명으로 찾아보세요.", null);
+  });
+}
+
+let DOMIDX = null; const DOMY = {}; const domLoading = {};
+function loadScript(src) { return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = rej; document.body.appendChild(s); }); }
+ 
+function domNorm(A) { let C = null; Object.defineProperty(A, "N", { configurable: true, get: () => C || (C = A.map(o => ({ n: norm(o.n), co: norm(o.co), t: norm(o.t) }))) }); }
+async function loadDomYears(ys) {
+  if (!DOMIDX) { try { await loadScript(DBU("국내식품_목록.js")); DOMIDX = window.DOMIDX; supReset(); } catch (e) { return false; } }
+  loadDomCo();
+   
+  const nap = () => new Promise(r => setTimeout(r, 10));
+  const one = y => domLoading[y] || (domLoading[y] = loadScript(DBU(`국내식품_${y}.js`)).then(async () => { const S = window["DOM_" + y] || []; try { delete window["DOM_" + y]; } catch (_) {} const A = [];
+      for (let i = 0; i < S.length; i += 5000) { for (const r of S.slice(i, i + 5000)) { const o = { n: r[0], co: DOMIDX.cos[r[1]], dt: r[2], t: DOMIDX.types[r[3]], no: r[4], end: r[5], use: r[6], life: DOMIDX.lifes ? DOMIDX.lifes[r[7] || 0] : "", ad: r[8] || 0 }; A.push(o); } await nap(); }
+      domNorm(A); DOMY[y] = A; })  .catch(() => { DOMY[y] = []; DOMY[y].N = []; }));
+  await Promise.all(ys.filter(y => !DOMY[y]).map(one));  
+  return true;
+}
+
+let DOMCO = null, domCoP = null, coIdxMap = null;
+async function loadDomCo() { if (DOMCO) return true; if (!domCoP) domCoP = loadScript(DBU("국내업체.js")).then(() => { DOMCO = window.DOMCO; supReset(); }).catch(() => {}); await domCoP; return !!DOMCO; }
+const shortAddr = a => String(a || "").replace(/^(서울|부산|대구|인천|광주|대전|울산|세종)(특별시|광역시|특별자치시)/, "$1").replace(/^(경기|강원|충청북|충청남|전라북|전라남|경상북|경상남|제주)(도|특별자치도)/, (m, p) => ({ 충청북: "충북", 충청남: "충남", 전라북: "전북", 전라남: "전남", 경상북: "경북", 경상남: "경남" })[p] || p).split(/\s+/).slice(0, 2).join(" ");
+const coInfo = co => { const P = window.PROD && window.PROD.coi; if (typeof co === "string" && P && P[co]) return P[co]; if (!DOMCO || !DOMIDX) return null; if (!coIdxMap) coIdxMap = new Map(DOMIDX.cos.map((c, i) => [c, i])); const i = typeof co === "number" ? co : coIdxMap.get(co); return i === undefined ? null : DOMCO.co[i] || null; };
+const coPen = co => { if (!DOMCO || !DOMCO.pen || !DOMIDX) return null; if (!coIdxMap) coIdxMap = new Map(DOMIDX.cos.map((c, i) => [c, i])); const i = typeof co === "number" ? co : coIdxMap.get(co); return i === undefined ? null : DOMCO.pen[i] || null; };
+const penTag = co => { const p = coPen(co); return p ? ` <span class="tag red" title="${esc(p.map(x => fmtDate(x[0]) + " " + x[1] + " — " + x[2]).join("\n"))}">행정처분 ${p.length}건 · 최근 ${esc(String(p[0][0]).slice(0, 4))} ${esc(p[0][1])}</span>` : ""; };
+
+const foreTag = mf => { if (!FOREC || !mf) return ""; const k = String(mf).toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\b(co|ltd|inc|llc|corp|corporation|company|limited|gmbh|sa|srl|pvt|the)\b/g, " ").replace(/\s+/g, " ").trim().split(" ").slice(0, 2).join(" "); if (k.length < 6) return ""; const c = FOREC.L.filter(x => x.includes(k)).length; return c ? ` <span class="tag amber" title="해외 위해식품 회수정보에 이 회사 이름이 나와요">해외 회수 ${c}건</span>` : ""; };
+
+let ALT = {};
+function renderAlt() { const box = $("#sx-alt"); if (!box || !ALT.dom || !ALT.imp) return; const ended = ALT.ours.filter(o => o.end); if (!ended.length) return;
+  const L = [...ALT.dom.map(g => ({ k: "국내", name: g.co, sub: g.n, dt: g.dt, our: isOurSup(g.co) })), ...ALT.imp.map(r => ({ k: "해외", name: r.mf, sub: `${r.mc} → ${r.im}`, dt: r.dt, our: isOurSup(r.im) || isOurSup(r.mf) }))].sort((a, b) => (b.our - a.our) || String(b.dt).localeCompare(String(a.dt)));
+  box.style.display = ""; box.style.borderColor = "var(--amber)";
+  box.innerHTML = `<div class="sxt">${ic("replace")}단종 자재 대체 공급처 · 단종 ${ended.length}종 (${esc(ended.slice(0, 2).map(o => o.name).join(", "))}${ended.length > 2 ? " 외" : ""})</div>` + (L.length ? L.slice(0, 8).map(x => `<div class="sxl"><span><span class="tag">${x.k}</span> <b>${esc(x.name)}</b>${x.our ? ` <span class="tag green">거래 업체</span>` : ""} <span style="color:var(--ink-3)">${esc(x.sub)}</span>${x.k === "국내" ? coLine(x.name) : ""}</span><span>${fmtDate(x.dt)}</span></div>`).join("") : `<div class="none">같은 원료를 만드는 국내 업체·수입 실적이 없어요</div>`); }
+
+const foreHit = (i, names) => { if (/표시 누락|알레르겐|알레르기|allergen/i.test(FOREC.L[i])) return false; const K = FOREC.K[i];
+  for (const s of names) { const t = String(s).toLowerCase().trim(); if (!t) continue; if (/[가-힣]/.test(t)) { if (t.length >= 2 && [...K].some(k => k === t || (t.length >= 3 && k.startsWith(t)))) return true; } else if (t.length >= 4 && new RegExp("(^|[^a-z])" + t.replace(/[.*+?^${}()|[\]\\]/g, "\\let FOREC = null, foreP = null;") + "([^a-z]|$)").test(FOREC.L[i])) return true; } return false; };
+let FOREC = null, foreP = null;
+async function loadForec() { if (FOREC) return true; if (!foreP) foreP = loadScript(DBU("해외회수.js")).then(() => { FOREC = window.FOREC; FOREC.L = FOREC.map(x => x.join(" ").toLowerCase()); FOREC.K = FOREC.map(x => new Set(x.join(" ").toLowerCase().split(/[^가-힣a-z0-9]+/).filter(Boolean))); }).catch(() => {}); await foreP; return !!FOREC; }
+const coLine = co => { const x = coInfo(co); return x ? `<div class="coi" title="${esc(x[0])}">${esc(shortAddr(x[0]))} · ${esc(x[1])}${x[2] ? ` · ${x[2].slice(0, 4)}년 허가` : ""}${penTag(co)}</div>` : penTag(co) ? `<div class="coi">${penTag(co)}</div>` : ""; };
+
+let DOMMK = null, domMkP = null;
+async function loadDomMk() { if (DOMMK) return true; if (!domMkP) domMkP = loadScript(DBU("국내식품_원료제품.js")).then(() => { DOMMK = window.DOMMK; DOMMK.N = window.DOMMKN && window.DOMMKN.length === DOMMK.length ? window.DOMMKN : DOMMK.map(x => norm(x[0])); }).catch(() => {}); await domMkP; return !!DOMMK; }
+
+const FORMS = [["추출", /추출|엑기스|엑스(?!트라)|extract/i], ["농축", /농축|concentrate/i], ["분말", /분말|가루|파우더|powder/i], ["오일", /오일|기름|유$|유\s|유\(|oil/i], ["즙", /즙|주스|juice/i], ["발효", /발효/]];
+const formOf = q => { for (const [k, re] of FORMS) if (re.test(q || "")) return k; return ""; };
+const formRank = (fq, name) => { if (!fq) return 0; const fn = formOf(name); return fn === fq || new RegExp(FORMS.find(x => x[0] === fq)[1]).test(name) ? 0 : fn && fn !== "분말" ? 2 : 1; };
+const domRawLoading = {};
+async function loadDomRaw(ys) { for (const y of ys) { const A = DOMY[y]; if (!A || A.raw) continue; if (!domRawLoading[y]) domRawLoading[y] = loadScript(DBU(`국내식품원재료_${y}.js`)).then(() => { A.raw = window["DOMRAW_" + y]; A.RN = A.raw.map(norm); }).catch(() => {}); await domRawLoading[y]; } }
+const DMBASE = new Map();
+function domView(v, q) {
+  
+  const m = modOf("dom"); let coEq = "", coName = "", fld = "n", span = "all", sortBy = "new", live = false, shown = 40, withAll = true, hidN = 0, exact = true;
+  const MODES = [["n", "원재료 제조업체", "제품명에 이 원재료 이름이 들어간 제품 (예: 굴추출물 → 굴추출물을 만드는 업체)"], ["raw", "원재료 사용 제품", "원재료 목록에 이 원료가 들어간 제품"], ["co", "업체별", "이 업체가 보고한 제품"]];
+  v.innerHTML = head(m) + `<div class="panel"><div class="dmbar"><div class="dmseg" id="dmfld" role="group" aria-label="무엇으로 찾을지"><button data-v="n" aria-pressed="true">원재료명</button><button data-v="co" aria-pressed="false">업체명</button></div>${searchBox("dmq", "원재료명 (예: 굴추출물, 홍삼농축액)", q, null)}<div class="dmkw"><select id="dmko" title="결과 안에서 다시 찾기"><option value="I">포함 ▾</option><option value="E">제외 ▾</option></select><input id="dmkw" placeholder="결과 안에서 다시 찾기 (예: 분말)"></div></div>
+    <div class="dmopt"><span class="dml"><select class="sel sm" id="dmsortS"><option value="new">최근 등록순</option><option value="old">오래된 순</option></select><select class="sel sm" id="dmspan"><option value="1m">최근 1개월</option><option value="1">최근 1년</option><option value="3">최근 3년</option><option value="5">최근 5년</option><option value="all" selected>전체 기간</option></select></span><span class="dmr"><label id="dmexw" title="끄면 식품안전나라와 같아요: 이 글자로 시작하는 제품만"><input type="checkbox" id="dmsyn"> 유의어 포함</label>${window.SUPM || window.PODATA ? `<label class="supchk"><input type="checkbox" id="dmsup"> 거래 업체만</label>` : ""}</span></div>
+    <div id="dmo" class="out"><div class="note gray">${ic("loader-2")}<div>국내식품 자료를 불러오는 중이에요.</div></div></div></div>`;
+  const cutDt = () => { if (span === "all") return ""; const d = new Date(); (/m$/.test(span) ? d.setMonth(d.getMonth() - parseInt(span)) : d.setFullYear(d.getFullYear() - +span)); return d.toISOString().slice(0, 10).replace(/-/g, ""); }; 
+  const thS = (k, t) => `<th class="ths" data-sort="${k}" title="눌러서 정렬">${t}${sortBy === k ? " ▾" : ""}</th>`;
+  const sortRes = res => { const L = (a, b) => String(a || "").localeCompare(String(b || ""), "ko"), D = (a, b) => String(b.dt).localeCompare(String(a.dt)); res.sort(sortBy === "old" ? (a, b) => -D(a, b) : sortBy === "co" ? (a, b) => L(a.co, b.co) || D(a, b) : sortBy === "t" ? (a, b) => L(a.t, b.t) || D(a, b) : sortBy === "n" ? (a, b) => L(a.n, b.n) || D(a, b) : D); };
+  const autoMore = () => { const mb = $("#dmmore"), tw = $("#dmo .tw"); if (!mb) return; let busy = false; const more = async () => { if (busy) return; busy = true; const st = tw ? tw.scrollTop : 0; shown += 100; await draw(true); const t2 = $("#dmo .tw"); if (t2) t2.scrollTop = st; }; mb.onclick = more; if (tw) tw.addEventListener("scroll", () => { if (tw.scrollTop + tw.clientHeight > tw.scrollHeight - 200) more(); }); new IntersectionObserver((es, io) => { if (es[0].isIntersecting) { io.disconnect(); more(); } }, { rootMargin: "200px" }).observe(mb); };
+  const yearsFor = () => { const all = DOMIDX.years.map(x => x[0]); const c = cutDt(); return c ? all.filter(y => +y >= +c.slice(0, 4)) : all; };
+  const setPh = () => { const ph = { n: "원재료명 (예: 굴추출물, 홍삼농축액)", raw: "원재료명 (예: 굴추출물, 정제수)", co: window.SUPM ? "업체명 또는 SAP 공급업체 번호 (예: 대동고려삼, 200203)" : "업체명 (예: 대동고려삼)", t: "품목유형 (예: 추출가공식품, 소스)" }[fld]; $("#dmq").placeholder = ph; };
+  let DOL = ""; const draw = async keep => {
+    if (!keep) shown = 40;
+    const ok = await loadDomYears([]); const out = $("#dmo"); if (!out) return;
+    if (!ok) { out.innerHTML = `<div class="note warn">${ic("alert-triangle")}<div>국내식품 자료를 아직 받는 중이에요. 받아지는 대로 여기에 나와요.</div></div>`; return; }
+    const q0 = $("#dmq").value.trim(), cn = codeName(q0), q = cn ? cn.nm : q0; DOL = ourLine(q, cn);
+    if (!q) { out.innerHTML = ""; return; }
+    if (exact && (fld === "n" || fld === "co")) { await drawExact(q); return; }  
+    let ys = yearsFor();
+    if (fld === "raw") { const ry = new Set(DOMIDX.rawYears || []); ys = ys.filter(y => ry.has(y)); if (!ys.length) { out.innerHTML = `<div class="note warn">${ic("alert-triangle")}<div>원재료 자료를 아직 받는 중이거나 이 기간에 없어요(원재료는 최근 10년치).</div></div>`; return; } }
+    out.innerHTML = `<div class="note gray">${ic("loader-2")}<div>자료 불러오는 중…</div></div>`; await loadDomYears(ys); if (fld === "raw") await loadDomRaw(ys); if (!$("#dmo")) return;
+    if (exact && (fld === "n" || fld === "co")) { await drawExact(q); return; }
+    const qs0 = fld === "co" ? [norm(q)] : expand(q), qs = fld !== "co" && qs0.some(t => /[가-힣]/.test(t)) ? qs0.filter(t => /[가-힣]/.test(t)) : qs0;
+    const cd = cutDt(), bk = "s|" + fld + "|" + q + "|" + ys.join(","); let base = DMBASE.get(bk);
+    if (!base) { base = []; for (const y of ys) { const A = DOMY[y]; for (let i = 0; i < A.length; i++) { if (!hitAny(fld === "raw" ? (A.RN ? A.RN[i] : "") : A.N[i][fld], qs)) continue; base.push(fld === "raw" && A.raw ? Object.assign({ raw: A.raw[i] }, A[i]) : A[i]); } } if (DMBASE.size > 30) DMBASE.clear(); DMBASE.set(bk, base); }
+    const res = base.filter(x => !(live && x.end) && !(cd && String(x.dt) < cd));
+    typeOpts(res);
+    { const F = kwF(); if (F) { const kk = res.filter(F); res.length = 0; for (const x of kk) res.push(x); } }
+    sortRes(res);
+    if (fld === "co") { res.forEach(x => x._s = domScore(x, "")); res.sort((p, q2) => p._s - q2._s); } hidN = 0; if (fld === "n") { res.forEach(x => x._s = domScore(x, q)); if (!withAll) { const keep = res.filter(x => x._s < 2); hidN = res.length - keep.length; res.length = 0; res.push(...keep); } const fq = formOf(q); res.forEach(x => x._f = formRank(fq, x.n)); res.sort((a, b) => (a._s - b._s) || (a._f - b._f)); }
+    if (!res.length && hidN) { $("#dmo").innerHTML = DOL + emptyBox("원료로 보고한 제품은 없어요", `향료·색소 제품 ${hidN.toLocaleString()}건만 있어요. '향료·완제품도 보기'를 켜면 보여요.`, null); return; }
+    if (!res.length) { $("#dmo").innerHTML = DOL + emptyBox("국내식품에서 찾지 못했어요", "기간을 늘리거나 다른 표기(예: 굴추출분말, 굴농축액)로 찾아보세요.", null); return; }
+    const data = { name: `국내식품_${q}`, head: ["품목보고번호", "업체명", "품목유형", "소비기한", "제품명", "보고일", "생산종료", "원재료"], rows: res.slice(0, 50000).map(r => [r.no, r.co, r.t, fixLife(r.life), r.n, fmtDate(r.dt), r.end ? "예" : "", r.raw || ""]) };
+    $("#dmo").innerHTML = `${DOL}${synLine(q, qs)}<div class="rhead"><b>${esc(MODES.find(x => x[0] === fld)[1].replace(/ 찾기$/, ""))}</b><span>${ys[0]}~${ys[ys.length - 1]}년 보고분${DOMIDX.partial ? ` · 자료 받는 중(${domProgT()})` : ""}${hidN ? ` · 향료·색소 ${hidN.toLocaleString()}건 숨김` : ""}</span>${fld === "n" || fld === "raw" ? basketBtn(q) : ""}${csvBtn("dom", data)}</div>
+      <div class="tw"><table class="t dmt"><thead><tr><th>품목보고번호</th><th>업체명</th><th>품목유형</th><th>소비기한</th><th>제품명</th><th>보고일</th></tr></thead><tbody>${res.slice(0, shown).map(r => `<tr class="dmrow" data-no="${esc(r.no)}" data-dt="${esc(r.dt)}" data-src="${r._src || ""}" title="누르면 상세(원재료·소비기한·업체)를 펼쳐요"><td class="code"><a class="fskno" data-no="${esc(r.no)}" title="번호를 복사하고 식품안전나라 국내식품 검색을 열어요">${esc(r.no)}</a></td><td class="sm" style="white-space:normal">${coN(r.co, fld === "co" ? hl(r.co, q) : esc(r.co))}${coLine(r.co)}</td><td class="sm">${fld === "t" ? hlAny(r.t, qs) : esc(r.t)}</td><td class="sm" style="white-space:normal">${esc(fixLife(r.life))}</td><td class="nm" style="white-space:normal">${fld === "n" ? hlAny(r.n, qs) : esc(r.n)}${r.end ? ' <span class="tag gray">생산종료</span>' : ""}${r.raw ? `<div style="color:var(--ink-3);margin-top:3px;font-weight:400;font-size:11.5px;line-height:1.45">원재료 ${hlAny(r.raw, qs)}</div>` : ""}</td><td class="code">${fmtDate(r.dt)}</td></tr>`).join("")}</tbody></table></div>
+      ${res.length > shown ? `<button class="more" id="dmmore">더 보기 ${ic("chevron-down")}</button>` : ""}
+      <div style="font-size:12.5px;color:var(--ink-3)">식품안전나라 식품(첨가물)품목제조보고 · ${esc(DOMIDX.asOf)} 기준 · 보고일 = 품목제조보고 날짜 · 품목보고번호 앞 4자리는 그 <b>업체(공장)가 영업 등록한 연도</b>라 제품 보고 시점과 달라요${fld === "raw" ? " · 원재료는 최근 10년치·앞 200자" : ""}${res.length > 50000 ? " · 엑셀은 앞 5만 건" : ""}</div>`;
+    autoMore();
+  };
+  
+  const supOnly = () => !!$("#dmsup")?.checked;
+  const typeOpts = res => { const sel = $("#dmtype"); if (!sel) return; const cur = sel.value, c = {}; res.forEach(x => { if (x.t) c[x.t] = (c[x.t] || 0) + 1; }); sel.innerHTML = `<option value="">품목유형 전체</option>` + Object.entries(c).sort((a, b) => b[1] - a[1]).map(([t, k]) => `<option value="${esc(t)}">${esc(t)} (${k})</option>`).join(""); sel.value = cur && c[cur] ? cur : ""; };
+  const kwF = () => { const ty = $("#dmtype")?.value, f1 = kwF1(); if (!ty) return f1; return x => x.t === ty && (!f1 || f1(x)); };
+  const kwF1 = () => { if (supOnly()) { const k0 = kwF0(); return x => isOurAny(x.co) && (!k0 || k0(x)); } return kwF0(); };
+  const kwF0 = () => { const ws = ($("#dmkw")?.value || "").trim().split(/[\s,]+/).filter(Boolean), ex = $("#dmko")?.value === "E"; if (!ws.length) return null; return x => { const s = String(x.n || ""); return ex ? !ws.some(w => s.includes(w)) : ws.every(w => s.includes(w)); }; };
+  const kwNote = () => { const w = ($("#dmkw")?.value || "").trim(); return w ? ` · 결과내 재검색: '${esc(w)}' ${$("#dmko").value === "E" ? "미포함" : "포함"}` : ""; };
+  const drawExact = async q => {
+    const out = $("#dmo"); const allY = DOMIDX.years.map(x => x[0]).sort((a, b) => b - a), tok = ++DXT;
+     
+    const prodP = new Promise(res => loadProd(res)); const need = allY.filter(y => !DOMY[y]);
+    if (need.length || !PRODR) { const chunks = [need.slice(0, 2), need.slice(2, 8), need.slice(8)].filter(c => c.length); if (!allY.some(y => DOMY[y])) out.innerHTML = `<div class="note gray">${ic("loader-2")}<div>최근 자료부터 불러오는 중…</div></div>`;
+      window.__dxBusy = true; try { for (const c of chunks) { await loadDomYears(c); if (tok !== DXT || !$("#dmo")) return; await renderExact(q, true); window.__dxBusy = false; } } finally { window.__dxBusy = false; }
+      await prodP; if (tok !== DXT || !$("#dmo")) return; }
+    await renderExact(q, false);
+  };
+  let DXT = 0;
+  const renderExact = async (q, part) => {
+    const out = $("#dmo"); const all = DOMIDX.years.map(x => x[0]).filter(y => DOMY[y]); const PR = PRODR || [];
+    const qn = vnorm(q);
+    
+    let coHits = [], sapNm = "";
+    if (fld === "co" && !coEq) {
+      if (/^\d{5,7}$/.test(q) && window.SUPM) { const A = SUPM.addr || {}; let nm = (SUPM.rows.find(x => x[0] === q) || [])[1]; const P = window.PODATA; if (!nm && P && P.cols.includes("v")) { const iv = P.cols.indexOf("v"); const hit = P.rows.find(x => String(x[iv]).trim().startsWith(q + " ")); if (hit) nm = String(hit[iv]).trim().slice(q.length).trim(); }
+      if (nm) { sapNm = nm; const k2 = vnorm(nm), rg = regionOf(A[q]); coHits = [...new Set([...DOMIDX.cos, ...PR.map(p => p.co)])].filter(c => { const kc = vnorm(c); if (kc.length < 2 || !supSame(kc.length < k2.length ? kc : k2, kc.length < k2.length ? k2 : kc) && kc !== k2) return false; const ci = coInfo(c); return rg ? !!ci && sameRegion(rg, regionOf(ci[0])) : true; }); } }
+      else { const S = new Set(); for (const c of DOMIDX.cos) if (vnorm(c).includes(qn)) S.add(c); for (const p of PR) if (vnorm(p.co).includes(qn)) S.add(p.co); coHits = [...S].sort((a, b) => a.length - b.length); }
+      if (sapNm && !coHits.length) { out.innerHTML = emptyBox(`SAP ${q} ${vname(sapNm)}`, "식약처 국내식품에서 이름과 주소가 같은 업체를 찾지 못했어요. 해외 업체이거나 식약처 등록 이름이 달라요.", null); return; }
+      if (/^\d+$/.test(q) && !sapNm) { out.innerHTML = emptyBox("SAP 거래처 목록에 없는 번호예요", "공급업체 번호나 업체명을 확인해 주세요.", null); return; }
+    }
+    const coSet = coEq ? new Set([coEq]) : sapNm ? new Set(coHits.map(vnorm)) : null;
+    const k = fld === "co" ? "co" : "n", st = fld === "co" ? (coSet ? x => coSet.has(vnorm(x)) : x => vnorm(x).includes(qn)) : x => String(x || "").trim().startsWith(q);
+    const bk = "x|" + fld + "|" + q + "|" + coEq; let base = part ? null : DMBASE.get(bk); 
+    if (!base) { base = [];
+      for (const y of all) { const A = DOMY[y]; for (let i = 0; i < A.length; i++) if (st(A[i][k])) base.push(Object.assign({ _src: "식품" }, A[i])); }
+      for (const p of PR) if (st(p[k])) base.push({ no: p.no || "", co: p.co, t: "건강기능식품", life: "", n: p.n, dt: p.dt || "", _src: "건기" });
+      if (!part) { if (DMBASE.size > 30) DMBASE.clear(); DMBASE.set(bk, base); } }
+    const res = base.slice();
+    { const c = cutDt(); const kk = res.filter(x => (!c || String(x.dt).replace(/\D/g, "") >= c) && (!live || !x.end)); res.length = 0; for (const x of kk) res.push(x); }
+    typeOpts(res);
+    { const F = kwF(); if (F) { const kk = res.filter(F); res.length = 0; for (const x of kk) res.push(x); } }
+    hidN = 0;
+    const hfN = res.filter(x => x._src === "건기").length;
+    sortRes(res); if (fld === "co" || fld === "n") { res.forEach(x => x._s = x._src === "건기" ? 0 : domScore(x, fld === "n" ? q : "")); res.sort((a, b) => a._s - b._s); } 
+    const coBar = fld === "co" && (coEq || coHits.length > 1 || sapNm) ? `<div class="cobar">${ic("building-factory")}${sapNm ? `SAP ${esc(q)} ${esc(vname(sapNm))} → ` : ""}${coEq ? `<b>${esc(coName)}</b> 제품<button class="chip" id="dmback">업체 다시 고르기</button>` : `업체 ${coHits.length}곳${coHits.slice(0, 10).map(c => `<button class="chip" data-co="${esc(c)}">${coN(c, esc(vname(c)))}</button>`).join("")}${coHits.length > 10 ? `<span class="dim">외 ${coHits.length - 10}곳</span>` : ""}`}</div>` : "";
+    const bindCo = () => { $$("#dmo .cobar [data-co]").forEach(b => b.onclick = () => { coEq = vnorm(b.dataset.co); coName = b.dataset.co; draw(); }); const bb = $("#dmback"); if (bb) bb.onclick = () => { coEq = ""; draw(); }; };
+    if (!res.length && part) { out.innerHTML = DOL + coBar + `<div class="note gray">${ic("loader-2")}<div>최근 ${all.length}개 연도에는 없어요 · 이전 연도 불러오는 중…</div></div>`; bindCo(); return; }
+    if (!res.length) { out.innerHTML = DOL + emptyBox(`'${q}'(으)로 시작하는 제품이 없어요`, /^\d+$/.test(q) ? "SAP 거래처 목록에 없는 번호예요. 공급업체 번호나 업체명을 확인해 주세요." : "띄어쓰기를 확인하거나 '유의어 포함'을 켜면 넓게 찾아요.", null); return; }
+     
+    const dmKey = tr => `${tr.dataset.no}|${tr.dataset.src}|${tr.dataset.dt}`;
+    const keepOpen = [...out.querySelectorAll("tr.dmrow.open")].map(tr => { const d = tr.nextElementSibling; return d && d.classList.contains("dmdet") ? [dmKey(tr), d] : null; }).filter(Boolean);
+    const tw0 = out.querySelector(".tw"), keepTop = tw0 ? tw0.scrollTop : 0;
+    const data = { name: `국내식품_${q}`, head: ["품목보고번호", "업체명", "품목유형", "소비기한", "제품명", "보고일", "분류"], rows: res.map(r => [r.no, r.co, r.t, fixLife(r.life), r.n, fmtDate(r.dt), r._src === "건기" ? "건강기능식품" : "식품"]) };
+    out.innerHTML = DOL + coBar + `<div class="rhead"><b>총 ${res.length.toLocaleString()}건</b>${part ? `<span class="tag amber">${ic("loader-2")}이전 연도 불러오는 중 · ${all.length}/${DOMIDX.years.length}년${PRODR ? "" : " · 건기식 대기"}</span>` : ""}<span>일반식품 ${(res.length - hfN).toLocaleString()} · 건강기능식품 ${hfN.toLocaleString()} · ${fld === "co" ? "" : "식품안전나라 검색과 같은 방식"}${hidN ? ` · 향료·완제품 ${hidN.toLocaleString()}건 숨김` : ""}${kwNote()}</span>${basketBtn(q)}${csvBtn("dom", data)}</div>
+      <div class="tw"><table class="t dmt"><thead><tr><th>품목보고번호</th><th>업체명</th><th>품목유형</th><th>소비기한</th><th>제품명</th><th>보고일</th></tr></thead><tbody>${res.slice(0, shown).map(r => `<tr class="dmrow" data-no="${esc(r.no)}" data-dt="${esc(r.dt)}" data-src="${r._src || ""}" title="누르면 상세(원재료·소비기한·업체)를 펼쳐요"><td class="code"><a class="fskno" data-no="${esc(r.no)}" title="번호를 복사하고 식품안전나라 국내식품 검색을 열어요">${esc(r.no)}</a></td><td class="sm" style="white-space:normal">${coN(r.co, esc(r.co))}${coLine(r.co)}</td><td class="sm">${esc(r.t)}</td><td class="sm">${esc(fixLife(r.life))}</td><td><b>${esc(r.n)}</b></td><td class="sm">${fmtDate(r.dt)}</td></tr>`).join("")}</tbody></table></div>
+      ${res.length > shown ? `<button class="more" id="dmmore">더 보기 ${ic("chevron-down")}</button>` : ""}
+      `;
+    if (keepOpen.length) { const M = new Map(keepOpen); out.querySelectorAll("tr.dmrow").forEach(tr => { const d = M.get(dmKey(tr)); if (d) { tr.after(d); tr.classList.add("open"); } }); }
+    { const tw1 = out.querySelector(".tw"); if (tw1 && keepTop) tw1.scrollTop = keepTop; }
+    bindCo(); autoMore();
+  };
+  $("#dmsyn").onchange = e => { exact = !e.target.checked; draw(); };
+  $("#dmko").onchange = () => draw(); $("#dmkw").addEventListener("input", deb(() => draw(), 350));
+  const exW = () => { const w = $("#dmexw"); if (w) w.style.display = (fld === "n" || fld === "co") ? "" : "none"; };
+  $$("#dmf button").forEach(b => b.onclick = () => { fld = b.dataset.k; $$("#dmf button").forEach(x => x.setAttribute("aria-selected", x === b)); setPh(); exW(); draw(); });
+  $("#dmo").addEventListener("click", e => { const t = e.target.closest("th[data-sort]"); if (!t) return; sortBy = t.dataset.sort; const sS = $("#dmsortS"); if (sS && [...sS.options].some(o => o.value === sortBy)) sS.value = sortBy; draw(); });
+  $("#dmsortS").onchange = e => { sortBy = e.target.value; draw(); };
+
+  $("#dmspan").onchange = e => { span = e.target.value; draw(); };
+  
+  if ($("#dmsup")) $("#dmsup").onchange = () => draw();
+  
+  $("#dmq").addEventListener("input", deb(() => { coEq = ""; draw(); }, 350))
+  $$("#dmfld button").forEach(b => b.onclick = () => { if (fld === b.dataset.v) return; fld = b.dataset.v; coEq = ""; $$("#dmfld button").forEach(x => x.setAttribute("aria-pressed", x === b)); setPh(); exW && exW(); $("#dmq").focus(); draw(); });; setTimeout(() => $("#dmq")?.focus(), 0); draw();
+}
+
+let PRODSPEC = null, specLoading = false;
+async function fillRaw(el) { if (el.closest("tr.prd")?.hidden || el.dataset.done) return; el.dataset.done = 1; const y = el.dataset.y, A = DOMY[y]; if (!A) { el.textContent = "—"; return; }
+  if (!(DOMIDX.rawYears || []).includes(y)) { el.textContent = "식약처 원재료 자료가 없는 연도예요 (최근 10년만)"; return; }
+  await loadDomRaw([y]); const j = A.findIndex(o => o.no === el.dataset.no), v = A.raw && j >= 0 ? A.raw[j] : ""; el.style.color = ""; el.textContent = v || "식약처 자료에 원재료가 없어요"; }
+const PRODDET = {}, prodDetP = {};
+function fillDet(el) { if (el.closest("tr.prd")?.hidden) return; const x = +el.dataset.det, k = Math.floor(x / 2000);
+  const show = () => { const d = (PRODDET[k] || [])[x % 2000]; if (!d) { el.textContent = "상세 자료가 없어요."; return; } const [life, look, how, fn, warn, keep, spec, raw] = d, row = (t, v) => v ? `<dt>${t}</dt><dd>${esc(v).replace(/\n/g, "<br>")}</dd>` : "";
+    const dl = el.closest("dl"); dl.innerHTML = row("원재료", raw) + row("기능성", fn) + row("섭취량·방법", how) + row("섭취 주의사항", warn) + row("성상", look) + row("소비기한", life) + row("보관방법", keep) + row("기준규격", spec); };
+  if (PRODDET[k]) return show(); if (!prodDetP[k]) prodDetP[k] = loadScript(DBU(`제품상세_${k}.js`)).then(() => { PRODDET[k] = window["PRODDET_" + k]; }, () => { PRODDET[k] = []; }); prodDetP[k].then(show); }
+function loadProdSpec(cb) { if (PRODSPEC) return cb(); if (specLoading) return; specLoading = true; const s = document.createElement("script"); s.src = DBU("제품규격.js"); s.onload = () => { PRODSPEC = window.PRODSPEC; cb(); }; document.body.appendChild(s); }
+const kwMk = (kwId, koId) => { const ws = ($(kwId)?.value || "").trim().split(/[\s,]+/).filter(Boolean), ex = $(koId)?.value === "E"; if (!ws.length) return null; return s => { s = String(s || ""); return ex ? !ws.some(w => s.includes(w)) : ws.every(w => s.includes(w)); }; };
+function vProd(v, q, sub) {
+  if (sub === "dom") return go("dom", q);
+  if (sub === "recall" || sub === "fail") sub = "";  
+  
+  const m = modOf("prod"); let fld = sub === "co" ? "co" : "n", cat = "all";
+  v.innerHTML = head(m) + `<div class="panel"><div class="dmbar"><div class="dmseg" id="prf" role="group" aria-label="무엇으로 찾을지"><button data-v="n" aria-pressed="${fld === "n"}">제품명</button><button data-v="co" aria-pressed="${fld === "co"}">업체명</button></div>${searchBox("prq", "제품명 (예: 홍삼, 밀크씨슬)", q, null)}<div class="dmkw"><select id="prko" title="결과 안에서 다시 찾기"><option value="I">포함 ▾</option><option value="E">제외 ▾</option></select><input id="prkw" placeholder="결과 안에서 다시 찾기 (예: 스틱)"></div></div>
+    <div class="dmopt"><span class="dml"><select class="sel sm" id="prsort"><option value="new">최근 신고순</option><option value="old">오래된 순</option></select><select class="sel sm" id="prspan"><option value="1m">최근 1개월</option><option value="1" selected>최근 1년</option><option value="3">최근 3년</option><option value="5">최근 5년</option><option value="all">전체 기간</option></select><select class="sel sm" id="prcat" title="구분"><option value="all">구분 전체</option><option value="hf">건강기능식품</option><option value="fd">일반식품</option><option value="ad">식품첨가물</option></select><select class="sel sm" id="prshp" style="max-width:200px"><option value="">유형 전체</option></select></span><span class="dmr"><label id="prsynw"><input type="checkbox" id="prsyn"> 유의어 포함</label>${window.SUPM || window.PODATA ? '<label class="supchk"><input type="checkbox" id="prsup"> 거래 업체만</label>' : ""}</span></div>
+    <div id="prout" class="out"><div class="note gray">${ic("loader-2")}<div>신고 제품을 불러오는 중이에요.</div></div></div></div>`;
+  loadProd(() => {
+    if (!$("#prq")) return;
+    if (!PRODN) PRODN = PRODR.map(r => ({ raw: norm(r.raw), n: norm(r.n), co: norm(r.co) }));
+    let shown = 40, sortBy = "new", gen = 0; const OPEN = new Set();  
+    const catOf = x => typeof x === "number" ? "hf" : x.ad ? "ad" : "fd";
+    const CATN = { hf: "건기식", fd: "일반식품", ad: "식품첨가물" }, CATC = { hf: "green", fd: "gray", ad: "violet" };
+    const R = x => typeof x === "number" ? { ...PRODR[x], ty: PRODR[x].shp } : { ...x, ty: x.t };
+    const draw = async (keep) => {
+      if (!keep) shown = 40; const my = ++gen;
+      const q = $("#prq").value.trim(), out = $("#prout"), syn = $("#prsyn").checked && fld === "n", span = $("#prspan").value, supOnly = $("#prsup")?.checked;
+      const cut = span === "all" ? "" : (() => { const d = new Date(); (/m$/.test(span) ? d.setMonth(d.getMonth() - parseInt(span)) : d.setFullYear(d.getFullYear() - +span)); return d.toISOString().slice(0, 10).replace(/-/g, ""); })();
+      const qs = fld === "n" && syn ? expand(q) : [], qn = vnorm(q), scode = fld === "co" && /^\d{5,8}$/.test(q) ? q : "", scHit = new Map(), scOk = co => { if (!scHit.has(co)) { const w = supWhy(co); scHit.set(co, !!(w && w.some(t => t.includes("(" + scode + ")")))); } return scHit.get(co); };
+      const pass = (n, nn, co) => { if (q) { if (fld === "co") { if (scode ? !scOk(co) : !vnorm(co).includes(qn)) return false; } else if (syn ? !qs.some(t => nn.includes(t)) : !String(n || "").trim().startsWith(q)) return false; } return !(supOnly && !isOurAny(co)); };
+      
+      const A = []; if (cat === "all" || cat === "hf") for (let i = 0; i < PRODR.length; i++) { const r = PRODR[i]; if (cut && String(r.dt).replace(/\D/g, "") < cut) continue; if (pass(r.n, PRODN[i].n, r.co)) A.push(i); }
+      
+      const B = []; if (cat !== "hf") {
+        const cy = cut ? +cut.slice(0, 4) : 0;
+        if (!DOMIDX) { out.innerHTML = `<div class="note gray">${ic("loader-2")}<div>일반식품·식품첨가물 신고 자료를 불러오는 중이에요.</div></div>`; await loadDomYears([]); if (my !== gen) return; }
+        const ys = (DOMIDX ? DOMIDX.years.map(x => x[0]) : []).filter(y => +y >= cy).sort((a, b) => b - a);
+        if (ys.some(y => !DOMY[y])) { out.innerHTML = `<div class="note gray">${ic("loader-2")}<div>일반식품·식품첨가물 ${ys.length}개 연도 자료를 불러오는 중이에요.</div></div>`; await loadDomYears(ys); if (my !== gen) return; }
+        for (const y of ys) { const Y = DOMY[y] || [], N = Y.N || []; for (let j = 0; j < Y.length; j++) { const o = Y[j]; if (cut && String(o.dt) < cut) continue; if (cat === "fd" && o.ad) continue; if (cat === "ad" && !o.ad) continue; if (pass(o.n, N[j] ? N[j].n : "", o.co)) B.push(o); } }
+      }
+      
+      let idx = []; { let a = 0, b = 0; const ad = i => String(PRODR[i].dt).replace(/\D/g, ""); while (a < A.length || b < B.length) { if (b >= B.length || (a < A.length && ad(A[a]) >= String(B[b].dt))) idx.push(A[a++]); else idx.push(B[b++]); } }
+      { const F = kwMk("#prkw", "#prko"); if (F) idx = idx.filter(x => F(typeof x === "number" ? PRODR[x].n : x.n)); }
+      
+      const ss = $("#prshp"), sv = ss.value, sc = {}; idx.forEach(x => { const s = (typeof x === "number" ? PRODR[x].shp : x.t) || "유형 미기재"; sc[s] = (sc[s] || 0) + 1; });
+      ss.innerHTML = `<option value="">유형 전체</option>` + Object.entries(sc).sort((x, y) => y[1] - x[1]).slice(0, 300).map(([s, n]) => `<option value="${esc(s)}"${s === sv ? " selected" : ""}>${esc(s)} (${n.toLocaleString()})</option>`).join("");
+      if (sv && sc[sv]) idx = idx.filter(x => ((typeof x === "number" ? PRODR[x].shp : x.t) || "유형 미기재") === sv);
+      if (!idx.length) { out.innerHTML = emptyBox("신고 제품에서 찾지 못했어요", fld === "co" ? "업체명 일부로 찾아보세요." : "제품명이 이 글자로 시작하는 것만 나와요. 이름 중간에 들어간 것까지 보려면 '유의어 포함'을 켜세요.", null); return; }
+      if (sortBy === "old") idx.reverse();
+      const cnt = { hf: 0, fd: 0, ad: 0 }; idx.forEach(x => cnt[catOf(x)]++);
+      const data = { name: `제품사례_${q || "전체"}`, head: ["구분", "신고일", "제품명", "유형", "업체", "신고번호", "원재료", "기능성", "소비기한"], get rows() { return idx.map(x => { const r = R(x); return [CATN[catOf(x)], fmtDate(r.dt), r.n, r.ty, r.co, r.no, r.raw || "", r.f || "", r.life || ""]; }); } };
+      const asOf = [PRODR.asOf, DOMIDX && DOMIDX.asOf].filter(Boolean)[cat === "hf" ? 0 : 1] || PRODR.asOf;
+      out.innerHTML = `<div class="rhead"><b>총 ${idx.length.toLocaleString()}개 제품</b><span>${Object.entries(cnt).filter(e => e[1]).map(([k, n]) => `${CATN[k]} ${n.toLocaleString()}`).join(" · ")} · 품목제조신고·보고 ${esc(asOf)} 기준</span>${q && fld === "n" ? basketBtn(q) : ""}${csvBtn("prod", data)}</div>
+        <div class="tw"><table class="t prt"><thead><tr><th>신고일</th><th>구분</th><th>제품명</th><th>유형</th><th>업체</th><th>신고번호</th><th></th></tr></thead><tbody>${idx.slice(0, shown).map(x => { const r = R(x), c = catOf(x); const op = OPEN.has(r.no); return `<tr class="prr${op ? " on" : ""}" data-no="${esc(r.no)}"><td class="sm">${fmtDate(r.dt)}</td><td><span class="tag ${CATC[c]}">${CATN[c]}</span></td><td class="nm1" title="${esc(r.n)}">${fld === "n" ? hl(r.n, q) : esc(r.n)}</td><td><span class="tag rose" title="${esc(r.ty || "")}">${esc(r.ty || "-")}</span></td><td class="sm" title="${esc((coInfo(r.co) || [""])[0])}">${coN(r.co, fld === "co" ? hl(r.co, q) : esc(r.co))}</td><td class="sm"><a class="fskno" data-no="${esc(r.no)}" title="번호를 복사하고 식품안전나라 국내식품 검색을 열어요">${esc(r.no)}</a></td><td class="sm prx">${op ? "접기 ▴" : "상세 ▾"}</td></tr><tr class="prd"${op ? "" : " hidden"}><td colspan="7"><dl>${c === "hf" ? `<dt>원재료</dt><dd class="raw">${esc(r.raw)}</dd><dt></dt><dd class="pdet2" data-det="${x}" style="color:var(--ink-3)">상세를 불러오는 중이에요…</dd>` : `<dt>원재료</dt><dd class="draw" data-y="${esc(String(r.dt).slice(0, 4))}" data-no="${esc(r.no)}" style="color:var(--ink-3)">불러오는 중이에요…</dd><dt>품목유형</dt><dd>${esc(r.t || "-")}</dd><dt>소비기한</dt><dd>${esc(r.life || "-")}</dd>${r.use ? `<dt>용도·용법</dt><dd>${esc(r.use)}</dd>` : ""}<dt>보고일</dt><dd>${fmtDate(r.dt)}</dd><dt>생산</dt><dd>${r.end ? "생산 종료" : "생산 중"}</dd>`}</dl>${coLine(r.co)}</td></tr>`; }).join("")}</tbody></table></div>
+        ${idx.length > shown ? `<button class="more" id="prmore">더 보기 ${ic("chevron-down")}</button>` : ""}`;
+      const mb = $("#prmore"); if (mb) { let busy = false; const more = () => { if (busy) return; busy = true; shown += 60; draw(true); }; mb.onclick = more; new IntersectionObserver((es, io) => { if (es[0].isIntersecting) { io.disconnect(); more(); } }, { rootMargin: "300px" }).observe(mb); }
+      $$("#prout [data-specload]").forEach(b => b.onclick = () => { b.textContent = "불러오는 중…"; loadProdSpec(() => draw(true)); });
+      $$("#prout tr.prd:not([hidden]) .pdet2").forEach(fillDet); $$("#prout tr.prd:not([hidden]) .draw").forEach(fillRaw);   $$("#prout tr.prr").forEach(tr => tr.onclick = e => { if (e.target.closest("a,button")) return; const d = tr.nextElementSibling, op = d.hidden; d.hidden = !op; if (op) { d.querySelectorAll(".pdet2").forEach(fillDet); d.querySelectorAll(".draw").forEach(fillRaw); } tr.querySelector(".prx").textContent = op ? "접기 ▴" : "상세 ▾"; tr.classList.toggle("on", op); op ? OPEN.add(tr.dataset.no) : OPEN.delete(tr.dataset.no); });
+    };
+    const setPh = () => { $("#prq").placeholder = fld === "co" ? "업체명 또는 SAP 공급업체 번호 (예: 대동고려삼)" : "제품명 (예: 홍삼, 밀크씨슬)"; $("#prsynw").style.display = fld === "co" ? "none" : ""; }; setPh();
+    $$("#prf button").forEach(b => b.onclick = () => { if (fld === b.dataset.v) return; fld = b.dataset.v; $$("#prf button").forEach(x => x.setAttribute("aria-pressed", x === b)); setPh(); $("#prq").focus(); draw(); });
+    $("#prcat").onchange = e => { cat = e.target.value; $("#prshp").value = ""; draw(); };
+    ["#prsyn", "#prko", "#prspan", "#prshp", "#prsup"].forEach(s => { const e = $(s); if (e) e.onchange = () => draw(); });
+    $("#prsort").onchange = e => { sortBy = e.target.value; draw(); };
+    $("#prkw").addEventListener("input", deb(() => draw(), 300)); $("#prq").addEventListener("input", deb(() => draw(), 300)); setTimeout(() => $("#prq")?.focus(), 0); draw();
+  });
+}
+
+function hlAny(text, qs) {
+  const t = String(text || ""), out = []; let last = 0;
+  
+  let n = "", map = [];
+  for (let i = 0; i < t.length; i++) { const c = norm(t[i]); for (const ch of c) { n += ch; map.push(i); } }
+  const spans = [];
+  for (const q of qs) { if (!q) continue; let p = n.indexOf(q); while (p >= 0) { spans.push([map[p], map[p + q.length - 1] + 1]); p = n.indexOf(q, p + q.length); } }
+  spans.sort((a, b) => a[0] - b[0]);
+  for (const [a, b] of spans) { if (a < last) continue; out.push(esc(t.slice(last, a)), "<mark>", esc(t.slice(a, b)), "</mark>"); last = b; }
+  out.push(esc(t.slice(last)));
+  return out.join("");
+}
+
+
+const IMPR = window.IMP ? window.IMP.rows.map(r => ({ cn: r[0], cc: r[1], item: r[2], ic: r[3], sc: r[4], st: r[5], mats: (r[6] || []).map(i => window.IMP.mats[i]) })) : [];
+const impShort = s => { s = String(s || ""); if (/정밀검사생략/.test(s)) return "정밀검사 생략"; if (/서류검사/.test(s)) return "서류검사"; if (/부산물/.test(s)) return "부산물 수입허용"; if (/전자위생증명서/.test(s)) return "전자위생증명서"; if (/약정국/.test(s)) return "약정국 대상"; return s.replace(/\s*\(.*\)\s*$/, "") || s; };
+const impCls = s => /불가/.test(s) ? "red" : /정밀검사생략/.test(s) ? "sky" : /검토/.test(s) ? "amber" : /허용/.test(s) ? "green" : "gray";
+let IMHR = null, IMHN = null, IMHL = null, IMHN2 = null, imhLoading = false, imhCbs = [];
+function loadImh(cb) {
+  if (IMHR) return cb();
+  imhCbs.push(cb); if (imhLoading) return; imhLoading = true;
+  const s = document.createElement("script"); s.src = DBU("수입이력.js");
+  s.onload = () => { const D = window.IMH; IMHR = D.rows.map(r => ({ dcl: r[0], dt: r[1], exp: r[2], itm: r[3], ko: r[4], en: r[5] || "", mc: r[6], xc: r[7] || r[6], mf: r[8], im: r[9], raw: r[10] || "", rw: r[11], k: r[12], n: 1, imd: r[1] })); IMHR.asOf = D.asOf; if (D.N && D.N.length === IMHR.length) IMHN = D.N.map(x => ({ a: x[0], b: x[1] }));   imhCbs.forEach(f => f()); imhCbs = []; };
+  s.onerror = () => { imhLoading = false; const o = $("#iout"); if (o) o.innerHTML = emptyBox("수입 실적 데이터를 불러오지 못했어요", "자료\\검색데이터\\수입이력.js 파일이 있는지 확인하세요.", null); };
+  document.body.appendChild(s);
+}
+const KCLS = { "건기식": "green", "일반식품": "sky", "첨가물": "violet" };
+function vImp(v, q, sub) {
+  const m = modOf("imp"), tab = sub === "allow" ? "allow" : "hist";
+  v.innerHTML = head(m) + `<div class="tabs"><button data-go="imp" data-q="${esc(q)}" aria-selected="${tab === "hist"}">${ic("truck-delivery")}수입 실적</button><button data-go="imp" data-sub="allow" data-q="${esc(q)}" aria-selected="${tab === "allow"}">${ic("world")}국가별 수입허용·검사생략</button></div><div class="panel" id="ipv"></div>`;
+  return tab === "allow" ? vAllow($("#ipv"), q) : vHist($("#ipv"), q);
+}
+
+const fnorm = s => { let t = String(s || "").toUpperCase().replace(/\(.*?\)/g, "").replace(/\bSP\.?\s*Z\s*O\.?\s*O\.?/g, "").replace(/[^A-Z0-9가-힣]/g, ""); for (let i = 0; i < 4; i++) t = t.replace(/(COMPANY|CORPORATION|CORP|INCORPORATED|INC|LIMITED|LIMITE|LIMIT|LTD|LT|GMBH|LLC|SAS|SPA|SRL|BV|AG|SA|CO|PTY|PVT|PRIVATE|PLC|SDNBHD|BHD|KK|NV|OY|AB|AS|SL|SPZOO|주식회사|유한회사)$/, ""); return t; };
+let FSUP = null;
+const FSUF = /(COMPANY|CORPORATION|CORP|INCORPORATED|INC|LIMITED|LIMITE|LIMIT|LTD|LT|GMBH|KGAA|KG|LLC|LLP|SASU|SAS|SAC|SPA|SRL|SLU|SL|BV|NV|AG|SADECV|SA|PTY|PVT|PRIVATE|PLC|SDNBHD|BHD|KK|OY|AB|AS|APS|SPZOO|CO|THE)$/;
+const ftok = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/＆/g, "&").toUpperCase().replace(/\(.*?\)|\[.*?\]/g, " ").replace(/[^A-Z0-9]+/g, " ").trim().split(" ").filter(Boolean).map(w => w === "INTERNATIONAL" || w === "INT" ? "INTL" : w === "NETHERLAND" || w === "NETHERLANDS" ? "NEDERLAND" : w);
+ 
+const fkey = s => { const t = ftok(s); let j = t.join(""); for (let i = 0; i < 6; i++) { const k = j.replace(FSUF, ""); if (k === j || k.length < 3) break; j = k; } const bd = new Set(); let p = 0; for (const w of t) { p += w.length; bd.add(p); } return { j, bd }; };
+ 
+ 
+ 
+const AREA = { "02": ["서울"], "031": ["경기"], "032": ["인천"], "033": ["강원"], "041": ["충남"], "042": ["대전"], "043": ["충북"], "044": ["세종"], "051": ["부산"], "052": ["울산"], "053": ["대구"], "054": ["경북"], "055": ["경남"], "061": ["전남"], "062": ["광주", "전남"], "063": ["전북"], "064": ["제주"] };
+const rdbHint = b => { const H = rdbHint.H || (rdbHint.H = (() => { const H = new Map(), sk = nm => { const t = String(nm).replace(/\([^)]*\)/g, " ").replace(/주식회사|유한회사|농업회사법인|영농조합법인|㈜|\(주\)/g, " ").trim().split(/\s+/); if (t.length > 1 && SITE.test(vnorm(t[t.length - 1]))) t.pop(); return vnorm(t.join(" ")); };
+    const get = k => H.get(k) || H.set(k, { sd: new Set(), sg: new Set() }).get(k);
+    for (const r of RDB.rows) { for (const [nm, tel] of [[r[12], r[15]], [r[13], ""]]) { if (!nm || !/[가-힣]/.test(nm)) continue; const h = get(sk(nm)); const m = String(tel || "").replace(/^\s*\+?82[-\s)]*/, "0").match(/^\s*\(?(02|0[3-6][1-5])[)\-\s.]/); if (m) for (const x of AREA[m[1]] || []) h.sd.add(x); for (const p of String(nm).match(/\(([^)]*)\)/g) || []) { const w = p.replace(/[()]/g, "").replace(/(제?\d*공장|지점|사업장|본사)$/, ""); if (/^[가-힣]{2,4}$/.test(w)) h.sg.add(w.replace(/(시|군|구)$/, "")); } } }
+    return H; })()); return H.get(b) || null; };
+ 
+const rdbCores = b => { const C = rdbCores.C || (rdbCores.C = new Map()); if (C.has(b)) return C.get(b); const sk = nm => vnorm(String(nm || "").replace(/\([^)]*\)/g, " ").replace(/주식회사|유한회사|농업회사법인|영농조합법인|㈜|\(주\)/g, " "));
+  const L = [...new Set(RDB.rows.filter(r => sk(r[12]) === b || sk(r[13]) === b).map(r => norm(String(r[3]).replace(/\([^)]*\)|[®™]/g, " ")).replace(/(추출분말|추출물|추출액|농축분말|농축액|분말|원료|액상|시럽|파우더|powder|extract)$/g, "")).filter(x => x.length >= 3))]; C.set(b, L); return L; };
+const rdbEvid = (b, co) => { const L = rdbCores(b); if (!L.length) return false; const T = [];
+  if (DOMMK && DOMIDX) { const M = rdbEvid.D || (rdbEvid.D = (() => { const M = new Map(); for (const x of DOMMK) { const c = DOMIDX.cos[x[1]]; if (c) (M.get(c) || M.set(c, []).get(c)).push(x[0]); } return M; })()); T.push(...(M.get(co) || [])); }
+  if (typeof IMHR !== "undefined" && IMHR) { const M = rdbEvid.I || (rdbEvid.I = (() => { const M = new Map(); for (const r of IMHR) (M.get(r.im) || M.set(r.im, []).get(r.im)).push(`${r.itm} ${r.ko} ${r.raw}`); return M; })()); T.push(...(M.get(co) || [])); }
+  return T.some(t => { const n = norm(t); return L.some(c => n.includes(c)); }); };
+ 
+const rdbSiteOf = (b, co) => { if (!/(공장|지점|사업장)\d*\s*$|(공장|지점)\)?\s*$/.test(String(co)) || !DOMIDX || !DOMCO) return false; const f0 = supForm(co); return DOMIDX.cos.some((c, i) => c !== co && supForm(c) === f0 && (() => { const t = vname(c).replace(/\((본점|본사|지점|[^)]*공장)\)/g, " ").replace(/\(주\)|㈜|\(유\)|주식회사|유한회사|농업회사법인|영농조합법인/g, " ").trim().split(/\s+/); if (t.length > 1 && SITE.test(vnorm(t[t.length - 1]))) t.pop(); return vnorm(t.join(" ")) === b; })() && (rdbPlaceOK(b, ((DOMCO.co[i] || [])[0]) || "") || rdbEvid(b, c))); };
+const rdbPlaceOK = (b, addr) => { const h = rdbHint(b), r = regionOf(addr); if (!h || !r) return false; return (r.sd && h.sd.has(r.sd)) || [...r.sg].some(x => h.sg.has(x)); };
+const rdbKey = s => String(s || "").toLowerCase().replace(/\([^)]*\)/g, " ").replace(/주식회사|유한회사|농업회사법인|영농조합법인|㈜/g, " ").replace(/\b(co|corp|corporation|company|ltd|limited|inc|incorporated|llc|gmbh|ag|sa|s\.a|spa|s\.p\.a|srl|bv|b\.v|nv|plc|pte|pty|kg|oy|ab|as|sas|sl|ltda|group|holdings?)\b\.?/g, " ").replace(/[^a-z0-9가-힣]+/g, "");
+const rdbSupOf = n => { const M = rdbSupOf.M || (rdbSupOf.M = (() => { const M = new Map(); if (window.SUPM && SUPM.src === "rdb") for (const [c, nm, kind, live] of SUPM.rows) { const k = rdbKey(nm); if (k.length >= 2) M.set(k, (M.get(k) || []).concat(`${nm} · ${live.slice(0, 3).join(", ")}${live.length > 3 ? " 외" : ""}`)); } return M; })()); if (!M.size) return null; const st = (() => { const t = String(n).replace(/\((본점|본사|지점|[^)]*공장)\)/g, " ").trim().split(/\s+/); if (t.length > 1 && SITE.test(vnorm(t[t.length - 1]))) t.pop(); return t.join(" "); })();   const kk = M.get(rdbKey(n)) ? rdbKey(n) : rdbKey(st), v = M.get(kk); if (v) { if (/[가-힣]/.test(kk) && kk.length <= 3 && window.COAMB && COAMB[kk]) { const ad = (typeof coInfo === "function" && coInfo(n) || [""])[0] || ""; if (!rdbPlaceOK(kk, ad) && !rdbEvid(kk, n)) return null; }   return [...new Set(v)].join("\n"); }
+   
+  const O = rdbSupOf.O || (rdbSupOf.O = (() => { const O = new Map(), tk = x => String(x).toLowerCase().replace(/\([^)]*\)/g, " ").split(/[^a-z0-9가-힣]+/).filter(Boolean); for (const [c, nm, kind, live] of SUPM.rows) { const t = tk(nm); if (t.length !== 1 || t[0].length < 2 || /[가-힣]/.test(t[0]) || RDB_GEN.has(t[0]) || (t[0].length === 2 && !/^(cj)$/.test(t[0]))) continue; O.set(t[0], (O.get(t[0]) || []).concat(`${nm} · ${live.slice(0, 3).join(", ")}${live.length > 3 ? " 외" : ""}`)); } return O; })());
+  const t0 = String(n).toLowerCase().replace(/\([^)]*\)/g, " ").split(/[^a-z0-9가-힣]+/).filter(Boolean); if (t0.length < 2) return null; const w = O.get(t0[0]); return w ? [...new Set(w)].join("\n") : null; };
+const RDB_GEN = new Set("china chinese jilin shandong zhejiang hebei jiangsu jiangxi guangdong guangxi henan hunan hubei yunnan sichuan anhui fujian shaanxi shanxi xinjiang gansu ningxia qinghai liaoning heilongjiang hainan guizhou beijing shanghai tianjin chongqing qingdao xian xi inner hong taiwan japan japanese korea korean india indian usa us america american thailand thai vietnam viet indonesia malaysia philippines france french germany german italy italian spain spanish canada australia australian new zealand nz uk england british global international inter natural nature naturals bio biotech food foods health healthy the golden green best pure first royal great asia asian euro europe nutra nutri nutrition nutritional ingredients ingredient chemical chemicals pharma pharmaceutical life world sino jm taylor specialty midlands anderson synergy penta linda stratum molecules nutraceuticals bayer tatura venkatesh grassland biogenic agritrade".split(" "));  
+const fSupOf = mf => { if (!window.SUPM) return null; { const r = rdbSupOf(mf); if (r) return r; } if (!FSUP) { FSUP = new Map(); for (const [c, nm, kind, live] of SUPM.rows) { if (/[가-힣]/.test(nm)) continue; const { j } = fkey(nm); if (j.length < 3) continue; const txt = `${nm}${vcode(c)} · ${live.length ? live.slice(0, 3).join(", ") + (live.length > 3 ? " 외" : "") : "SAP 등록 거래처(현재 사용 자재 없음)"}`; const key = j.slice(0, 3); FSUP.set(key, (FSUP.get(key) || []).concat({ j, txt, live: live.length })); }
+    const R = new Map(SUPM.rows.map(r => [r[0], r])); for (const [c, names] of Object.entries(window.SUPALIAS || {})) { const r = R.get(c); if (!r) continue; for (const nm of names) { if (/[가-힣]/.test(nm)) continue; const { j } = fkey(nm); if (j.length < 3) continue; const key = j.slice(0, 3); FSUP.set(key, (FSUP.get(key) || []).concat({ j, txt: supTxt(r[0], r[1], r[3]), live: r[3].length })); } } }
+  const { j: m, bd } = fkey(mf); if (m.length < 3) return null; const cand = FSUP.get(m.slice(0, 3)); if (!cand) return null; const hits = [];
+  for (const e of cand) { const t = e.j; let sc = 0;
+    if (t === m) sc = 3;
+    else if (m.startsWith(t) && t.length >= 6 && (bd.has(t.length) || t.length >= 10)) sc = 2 + t.length / 1000;
+    else if (t.startsWith(m) && m.length >= 10) sc = 1;
+    if (sc) hits.push([sc + e.live / 1e6, e]); }
+  if (!hits.length) return null; hits.sort((a, b) => b[0] - a[0]); const top = Math.floor(hits[0][0]); return [...new Set(hits.filter(x => Math.floor(x[0]) === top).slice(0, 3).map(x => x[1].txt))].join("\n"); };
+const imSupOf = im => { if (!window.SUPM && !window.PODATA) return null; { const r = rdbSupOf(im); if (r) return r; } const k = vnorm(im); if (k.length < 2) return null; SUPBD = bdOf(im); SUPADDR = ""; const e = supAlias(k) || (supBaseK(k).length <= 3 ? null : supSure(im, supInfo().get(k) || supExact(k), ""));   return e ? [...new Set(e.map(x => x.txt))].join("\n") : null; };
+const imCell = (s, q, ds, cut) => { let D = String(ds || "").split(", "), L = String(s || "").split(", ").filter(Boolean); if (cut && D.length === L.length) { const k = L.map((x, i) => i).filter(i => !D[i] || D[i] >= cut); L = k.map(i => L[i]); D = k.map(i => D[i]); }    
+  const one = (x, i) => { const w = imSupOf(x), t = q ? hl(x, q) : esc(x); return `<div class="imr">${L.length > 1 && D[i] ? `<span class="imd">${fmtDate(D[i])}</span>` : ""}<span class="imn">${w ? `<b class="ours"${rdbAt(w)} title="거래 업체 · ${esc(w)}">${t}</b>` : t}</span></div>`; };
+  if (L.length <= 3) return L.map(one).join("");
+  return L.slice(0, 3).map(one).join("") + `<details class="imx"><summary>외 ${L.length - 3}곳 ▾</summary>${L.slice(3).map((x, j) => one(x, j + 3)).join("")}</details>`; };
+const fSupTag = mf => { const w = fSupOf(mf); return w ? ` <span class="tag supok" title="${esc(w)}">거래 업체</span>` : ""; };
+ 
+let IMIDX_L = null;
+ 
+const imMaybe = s => { const k = vnorm(s); if (k.length < 2) return null; SUPBD = bdOf(s); SUPADDR = ""; const e = supSure(s, supInfo().get(k) || supExact(k), "", true); return e ? [...new Set(e.map(x => x.txt))] : supMaybe(s); };
+const sIm = i => { const a = IMIDX_L.supIm; if (a[i] === undefined) { const s = IMIDX.D.im[i]; a[i] = window.SUPM ? imSupOf(s) || (() => { const m = imMaybe(s); return m ? "M|" + m.slice(0, 3).join("\n") : ""; })() : ""; } return a[i]; };
+const sMf = i => { const a = IMIDX_L.supMf; if (a[i] === undefined) { const s = IMIDX.D.mf[i]; a[i] = window.SUPM ? fSupOf(s) || (() => { const g = fGroupOf(s); return g ? "G|" + g : ""; })() : ""; } return a[i]; }; const IMMC = {}, IMMP = {};
+function loadImIdx() { return window.IMIDX ? Promise.resolve() : loadScript(DBU("수입신고_목록.js")).catch(() => {}); }
+function loadImMonth(ym) {
+  if (IMMC[ym]) return Promise.resolve();
+  return IMMP[ym] || (IMMP[ym] = loadScript(DBU(`수입신고_${ym}.js`)).then(() => { const A = window["IMM_" + ym] || []; try { delete window["IMM_" + ym]; } catch (_) {} for (const r of A) r[12] = String(r[3] || "").toLowerCase(); IMMC[ym] = A; }, () => { IMMC[ym] = []; }));
+}
+function vHist(box, q) {
+  
+  let fld = "n", shown = 40, sortBy = "new", gen = 0;
+  const PH = { n: "제품명 (한글·영문, 예: 밀크씨슬, MILK THISTLE)", im: "수입업체" + (window.SUPM ? " 또는 SAP 공급업체 번호" : "") + " (예: 씨제이)", mf: "제조/작업/수출업소" + (window.SUPM ? " 또는 SAP 공급업체 번호" : "") + " (예: JOST)", it: "품목(식품)유형 (예: 덱스트린)" };
+  box.innerHTML = `<div class="dmbar"><div class="dmseg" id="ifld" role="group" aria-label="무엇으로 찾을지"><button data-v="n" aria-pressed="true">제품명</button><button data-v="im">수입업체</button><button data-v="mf">제조업소</button></div>${searchBox("iq", PH.n, q, null)}<div class="dmkw"><select id="iko" title="결과 안에서 다시 찾기"><option value="I">포함 ▾</option><option value="E">제외 ▾</option></select><input id="ikw" placeholder="결과 안에서 다시 찾기 (예: 분말)"></div></div>
+    <div class="dmopt"><span class="dml"><select class="sel sm" id="isort"><option value="new">최근 처리순</option><option value="old">오래된 순</option></select><select class="sel sm" id="ispan"><option value="1m">최근 1개월</option><option value="3m" selected>최근 3개월</option><option value="1">최근 1년</option><option value="3">최근 3년</option><option value="5">최근 5년</option><option value="all">전체 기간</option></select><select class="sel sm" id="idcl"><option value="">구분 전체</option></select><select class="sel sm" id="icty"><option value="">제조국 전체</option></select></span><span class="dmr"><label id="isynw" title="한글·영문·학명·유의어로 넓혀 찾기 (원재료까지)"><input type="checkbox" id="isyn"> 유의어 포함</label><label class="rawchk" title="원료로 보이는 수입 건만 (완제품·샘플 제외)"><input type="checkbox" id="iraw"> 원료성만</label>${window.SUPM ? '<label class="supchk"><input type="checkbox" id="isup"> 거래 업체만</label>' : ""}</span></div>
+    <div id="iout" class="out"><div class="note gray">${ic("loader-2")}<div>수입신고 자료를 불러오는 중이에요.</div></div></div>`;
+  loadImIdx().then(() => {
+    if (!$("#iq")) return;
+    if (!window.IMIDX) { $("#iout").innerHTML = emptyBox("수입신고 자료가 아직 없어요", "내일 아침 자동 갱신 뒤에 다시 열어 보세요.", null); return; }
+    const D = IMIDX.D;
+    if (!IMIDX_L) IMIDX_L = { im: D.im.map(s => String(s).toLowerCase()), mf: D.mf.map(s => String(s).toLowerCase()), itm: D.itm.map(s => String(s).toLowerCase()), supIm: new Array(D.im.length), supMf: new Array(D.mf.length) };
+    { const ORD = ["농.임산물", "수산물", "축산물", "가공식품", "식품첨가물", "기구또는용기.포장", "건강기능식품"];
+      $("#idcl").innerHTML = `<option value="">구분 전체</option>` + D.dcl.map((d, i) => [d, i]).filter(x => x[0]).sort((x, y) => ((ORD.indexOf(x[0]) + 1) || 99) - ((ORD.indexOf(y[0]) + 1) || 99)).map(([d, i]) => `<option value="${i}">${esc(d)}</option>`).join(""); }
+    const setOpt = () => { $("#iq").placeholder = PH[fld]; $("#isynw").style.display = fld === "n" ? "" : "none"; };
+    const obj = r => ({ dt: String(r[0]), exp: r[1] || "", ko: r[2], en: r[3] || "", dcl: D.dcl[r[4]], im: D.im[r[5]], mf: D.mf[r[6]], itm: D.itm[r[7]], mc: D.c[r[8]], xc: r[9] >= 0 ? D.c[r[9]] : D.c[r[8]], rw: r[10], raw: r[11] });
+    const cutDate = span => { if (span === "all") return ""; const d = new Date(); (/m$/.test(span) ? d.setMonth(d.getMonth() - parseInt(span)) : d.setFullYear(d.getFullYear() - +span)); return d.toISOString().slice(0, 10).replace(/-/g, ""); };
+    const draw = keep => {
+      if (!keep) shown = 40;
+      const my = ++gen, span = $("#ispan").value, cd = cutDate(span), want = IMIDX.months.map(m => m[0]).filter(m => !cd || m >= cd.slice(0, 6)), need = want.filter(m => !IMMC[m]), out = $("#iout");
+      if (need.length) {
+        let done = want.length - need.length; const msg = () => `<div class="note gray">${ic("loader-2")}<div>수입신고 ${want.length}개월 자료를 불러오는 중이에요 (${done}/${want.length}).</div></div>`;
+        out.innerHTML = msg();
+        (async () => { for (const m of need) { await loadImMonth(m); done++; if (my !== gen) return; out.innerHTML = msg(); } if (my === gen) draw(keep); })(); return;
+      }
+      const a0 = $("#iq").value.trim(), cn = fld === "n" ? codeName(a0) : null, a = cn ? cn.nm : a0, ourL = fld === "n" && a ? ourLine(a, cn) : "", syn = fld === "n" && $("#isyn").checked, F = kwMk("#ikw", "#iko"), dcl = $("#idcl").value, supOnly = $("#isup")?.checked, rawOnly = $("#iraw")?.checked, cut = +cd || 0;
+      const codeQ = (fld === "im" || fld === "mf") && /^\d{5,8}$/.test(a) ? a : "", codeTag = codeQ ? `(${codeQ})` : "";
+      const al = a.toLowerCase(), qs = syn && a ? expand(a) : [];
+      
+      let okSet = null;
+      if (a && fld !== "n") { const L = fld === "im" ? IMIDX_L.im : fld === "mf" ? IMIDX_L.mf : IMIDX_L.itm, S = fld === "im" ? sIm : sMf; okSet = new Uint8Array(L.length); for (let i = 0; i < L.length; i++) if (codeQ ? String(S(i) || "").includes(codeTag) : L[i].includes(al)) okSet[i] = 1; }
+      const col = fld === "im" ? 5 : fld === "mf" ? 6 : 7, dI = dcl === "" ? -1 : +dcl, res = [];
+      for (const ym of want) for (const r of IMMC[ym]) {
+        if (cut && r[0] < cut) continue; if (dI >= 0 && r[4] !== dI) continue; if (rawOnly && !r[10]) continue;
+        if (a) { if (okSet) { if (!okSet[r[col]]) continue; }
+          else if (syn) { if (r[13] === undefined) r[13] = norm(`${D.itm[r[7]]}|${r[2]}|${r[3]}|${r[11]}`); if (!qs.some(t => r[13].includes(t))) continue; }
+          else if (!(String(r[2]).toLowerCase().includes(al) || r[12].includes(al))) continue; }
+        if (supOnly && !(sIm(r[5]) || sMf(r[6]))) continue;  
+        if (F && !F(r[2] + " " + r[3])) continue; res.push(r); }
+      const cs = $("#icty"), cv = cs.value, cc = {}; res.forEach(r => { const c = D.c[r[8]]; if (c) cc[c] = (cc[c] || 0) + 1; });
+      cs.innerHTML = `<option value="">제조국 전체</option>` + Object.entries(cc).sort((x, y) => y[1] - x[1]).map(([c, n]) => `<option value="${esc(c)}"${c === cv ? " selected" : ""}>${esc(c)} (${n})</option>`).join("");
+      let list = cv && cc[cv] ? res.filter(r => D.c[r[8]] === cv) : res;
+      const codeRow = codeQ && window.SUPM ? SUPM.rows.find(x => String(x[0]) === codeQ) : null;
+      const codeLine = !codeQ ? "" : `<div class="note" style="margin-bottom:8px">${codeRow ? `SAP ${esc(codeQ)} <b>${esc(codeRow[1])}</b> — ${fld === "mf" ? "제조업소" : "수입업체"} 이름이 SAP 업체명과 같은 건만` : `SAP 거래처 목록에 없는 번호예요`}</div>`;
+      const part = IMIDX.have < IMIDX.blocks ? ` · <span style="color:#b45309">처음 받는 중 ${Math.round(IMIDX.have / IMIDX.blocks * 100)}% (나머지는 다음 자동 갱신 때)</span>` : "";
+      if (!list.length) { out.innerHTML = ourL + codeLine + emptyBox("수입식품 신고에서 찾지 못했어요", (fld === "n" ? "이름 일부(특징적인 단어)로 찾아보세요. 예: 밀크씨슬, MILK THISTLE" : "이름 일부로 찾아보세요.") + " 기간을 늘려 보세요.", null); return; }
+      if (sortBy === "old") list.reverse();
+      if (!a && !rawOnly) list = list.filter(x => x[10]).concat(list.filter(x => !x[10]));
+      const hq = fld === "n" && !syn ? [a] : qs;
+      const data = { name: `수입식품_${a || "최근"}`, head: ["구분", "수입업체", "제품명(한글)", "제품명(영문)", "품목(유형)", "제조/작업/수출업소", "처리일자", "소비기한", "제조국", "수출국"], get rows() { return list.map(x => { const r = obj(x); return [r.dcl, r.im, r.ko, r.en, r.itm, r.mf, r.dt.replace(/(\d{4})(\d{2})(\d{2})/, "$1-$2-$3"), String(r.exp).replace(/(\d{4})(\d{2})(\d{2})/g, "$1-$2-$3").replace("~", " ~ "), r.mc, r.xc]; }); } };
+      const sup = (nm, w, hit) => { const t = hit ? hl(nm, a) : esc(nm); if (!w) return t; const m = w.match(/^([GM])\|/); return m ? supMark(t, w.slice(2), m[1]) : `<b class="ours"${rdbAt(w)} title="거래 업체 · ${esc(w)}">${t}</b>`; };
+      const rowH = x => { const r = obj(x); return `<tr><td class="sm">${esc(r.dcl)}</td><td class="sm">${sup(r.im, sIm(x[5]), fld === "im")}</td><td${r.raw && r.raw !== r.ko ? ` title="원재료 ${esc(r.raw)}"` : ""}><span style="font-weight:700">${hlAny(r.ko, hq)}</span></td><td class="sm">${hlAny(r.en, hq)}</td><td class="sm">${fld === "it" ? hl(r.itm, a) : esc(r.itm)}</td><td class="sm">${sup(r.mf, sMf(x[6]), fld === "mf")}</td><td class="sm">${r.dt.replace(/(\d{4})(\d{2})(\d{2})/, "$1-$2-$3")}</td><td class="sm">${esc(String(r.exp).replace(/(\d{4})(\d{2})(\d{2})/g, "$1-$2-$3").replace("~", " ~ "))}</td><td class="sm">${esc(r.mc)}</td><td class="sm">${esc(r.xc)}</td></tr>`; };
+      out.innerHTML = ourL + codeLine + `<div class="rhead"><b>총 ${list.length.toLocaleString()}건</b><span>${rawOnly ? "원료성 수입 건만 · " : ""}수입식품정보마루 수입식품조회와 같은 자료 · ${esc(IMIDX.asOf)} 기준${part}</span>${a && fld === "n" ? basketBtn(a) : ""}${csvBtn("imh", data)}</div>
+        <div class="tw"><table class="t imt"><thead><tr><th>구분</th><th>수입업체</th><th>제품명(한글)</th><th>제품명(영문)</th><th>품목(유형)</th><th>제조/작업/수출업소</th><th>처리일자</th><th>소비기한</th><th>제조국</th><th>수출국</th></tr></thead><tbody>${list.slice(0, shown).map(rowH).join("")}</tbody></table></div>
+        ${list.length > shown ? `<button class="more" id="imore">더 보기 ${ic("chevron-down")}</button>` : ""}`;
+      { const mb = $("#imore"), tw = $("#iout .tw"), tb = $("#iout tbody"); if (mb && tw && tb) { let busy = false; const more = () => { if (busy || shown >= list.length) return; busy = true; const add = list.slice(shown, shown + 100); shown += add.length; tb.insertAdjacentHTML("beforeend", add.map(rowH).join("")); if (shown >= list.length) mb.remove(); setTimeout(() => busy = false, 30); }; mb.onclick = more; tw.addEventListener("scroll", () => { if (tw.scrollTop + tw.clientHeight > tw.scrollHeight - 400) more(); }, { passive: true }); } }
+    };
+    $$("#ifld button").forEach(b => b.onclick = () => { if (fld === b.dataset.v) return; fld = b.dataset.v; $$("#ifld button").forEach(x => x.setAttribute("aria-pressed", x === b)); setOpt(); $("#iq").focus(); draw(); });
+    $("#iq").addEventListener("input", deb(() => draw(), 300)); $("#ikw").addEventListener("input", deb(() => draw(), 300));
+    ["#isyn", "#iko", "#ispan", "#icty", "#idcl", "#isup", "#iraw"].forEach(s => { const e = $(s); if (e) e.onchange = () => draw(); });
+    $("#isort").onchange = e => { sortBy = e.target.value; draw(); };
+    setOpt(); draw(); setTimeout(() => $("#iq")?.focus(), 0);
+  });
+}
+function vRev(v, q) {
+  setTimeout(() => { if (!q) return; const el = [...$$("[data-rc]")].find(e => e.dataset.rc === q); if (el) { el.scrollIntoView({ block: "start" }); el.style.outline = "2px solid #e3b341"; setTimeout(() => el.style.outline = "", 2500); } }, 50);
+  const its = ITEMS.filter(x => x.delay).map(x => { const ours = (analyzeMat(x.name).ours || []).filter(o => !o.end); return { x, d: revDiff(x.code), ours }; }).sort((a, b) => (b.ours.length > 0) - (a.ours.length > 0) || String(a.x.code).localeCompare(String(b.x.code), "ko", { numeric: true }));
+  v.innerHTML = `<div class="sx">${its.map(({ x, d, ours }) => `<div class="card" style="margin-bottom:12px" data-rc="${esc(x.code)}"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><div><b style="font-size:15px">${esc(x.name)}</b> <span class="code sm">${esc(x.code)}</span> ${ours.length ? '<span class="tag orange">우리 자재</span>' : ""}</div><div style="font-size:12.5px;color:var(--ink-3)">${esc(x.delay.no)} · ${esc(x.delay.when)}</div></div>${d.length ? d.map(z => `<div class="revr"><div><span>지금</span>${esc(z.before)}</div><div><span>바뀜</span><b>${esc(z.after)}</b></div></div>`).join("") : '<div class="none" style="margin-top:6px">바뀌는 문장을 원문에서 못 찾았어요 — 원문에서 확인</div>'}${ours.length ? `<div style="font-size:12.5px;color:var(--ink-3);margin-top:6px">우리 자재: ${ours.slice(0, 4).map(o => esc(o.name)).join(" · ")}${ours.length > 4 ? " 외" : ""}</div>` : ""}<div class="actions" style="margin-top:8px"><button class="abtn" data-go="card" data-q="${esc(x.name)}">${ic("file-description")}통합조회</button><button class="abtn" data-go="spec" data-q="${esc(x.name)}">${ic("list-details")}규격 원문</button></div></div>`).join("") || '<div class="none">시행 예정 개정이 없어요</div>'}</div>`;
+}
+
+const CCN = { US: "미국", CN: "중국", IN: "인도", JP: "일본", TH: "태국", DK: "덴마크", PL: "폴란드", FR: "프랑스", DE: "독일", MX: "멕시코", IT: "이탈리아", MY: "말레이시아", NZ: "뉴질랜드", SG: "싱가포르", TW: "대만", ES: "스페인", IL: "이스라엘", CR: "코스타리카", AU: "호주", CA: "캐나다", BR: "브라질", NO: "노르웨이", EU: "EU", CO: "콜롬비아", ID: "인도네시아", AT: "오스트리아", CH: "스위스", VN: "베트남", WS: "사모아", KR: "한국", PH: "필리핀", GB: "영국", NL: "네덜란드", BE: "벨기에", CL: "칠레", PE: "페루", IE: "아일랜드", FI: "핀란드", SE: "스웨덴" };
+function vCty(box) {
+  const IR = window.IMP ? IMP.rows : [], act = OURM.filter(o => o.imp && !o.end && o.co && o.co !== "KR"), G = {};
+  act.forEach(o => (G[o.co] = G[o.co] || []).push(o));
+  const rows = Object.entries(G).map(([cc, ms]) => { const ir = IR.filter(x => x[1] === cc); return { cc, cn: (ir[0] && ir[0][0]) || CCN[cc] || cc, ms, skip: ir.filter(x => /생략/.test(x[5])), ban: ir.filter(x => /불가/.test(x[5])) }; }).sort((a, b) => b.ms.length - a.ms.length);
+  box.innerHTML = `<div style="font-size:13px;color:var(--ink-3);margin-bottom:10px">지금 쓰는 우리 수입원료(SAP 자재마스터, 단종 제외)를 원산국별로 묶었어요. 정밀검사 생략·수입불가는 식약처 국가별 수입식품 품목정보 중 우리 원료와 맞닿는 품목이에요.</div><div class="tw"><table class="t"><thead><tr><th>원산국</th><th>우리 수입원료</th><th>정밀검사 생략 품목</th><th>수입불가 품목</th></tr></thead><tbody>${rows.map(x => `<tr><td class="nm">${esc(x.cn)} <span class="code sm">${esc(x.cc)}</span></td><td><details class="upd" style="margin:0"><summary style="color:var(--ink-2)">${x.ms.length}종 · ${esc(x.ms.slice(0, 2).map(o => cleanMat(o.name).slice(0, 18)).join(", "))}${x.ms.length > 2 ? " …" : ""}</summary>${x.ms.map(o => `<div><a data-go="card" data-q="${esc(findRawName(o.name) || cleanMat(o.name))}" style="cursor:pointer">${esc(o.name)}</a> <span class="code sm">${esc(o.code)}</span></div>`).join("")}</details></td><td>${x.skip.length ? `<details class="upd" style="margin:0"><summary><span class="tag sky">${x.skip.length}</span></summary>${x.skip.map(s => `<div>${esc(s[2])}</div>`).join("")}</details>` : '<span style="color:var(--ink-3)">-</span>'}</td><td>${x.ban.length ? `<details class="upd" style="margin:0"><summary><span class="tag red">${x.ban.length}</span></summary>${x.ban.map(s => `<div>${esc(s[2])}</div>`).join("")}</details>` : '<span style="color:var(--ink-3)">-</span>'}</td></tr>`).join("")}</tbody></table></div>`;
+}
+function vAllow(box, q) {
+  let st = "", shownA = 200;
+  box.innerHTML = `<div class="sbar alw"><label class="sbox">${ic("search")}<input id="iq" placeholder="품목 · 우리 자재 · 국가 (예: 강낭콩, 10003007, 중국)" value="${esc(q)}" autocomplete="off"></label><div class="tabs" style="margin:0" id="ist">${[["", "전체"], ["sky", "정밀검사 생략"], ["green", "수입허용"], ["red", "수입불가"], ["gray", "기타(전자위생증명서 등)"]].map(([k, n], i) => `<button data-k="${k}" aria-selected="${!i}">${k ? `<span class="dot ${k}"></span>` : ""}${n}</button>`).join("")}</div></div><div class="dmopt"><span></span><span class="dmr"><label class="supchk"><input type="checkbox" id="iours"> 우리 자재만</label></span></div><div id="iout" class="out"></div>`;
+  $$("#ist button").forEach(b => b.onclick = () => { st = b.dataset.k; $$("#ist button").forEach(x => x.setAttribute("aria-selected", x === b)); draw(); });
+  const src = `<div style="font-size:12.5px;color:var(--ink-3)">식약처 국가별 수입식품 품목정보 · ${window.IMP ? esc(window.IMP.asOf) : ""} 기준 · 전체 ${IMPR.length.toLocaleString()}건 · 우리 자재는 SAP 수입원료와 품목 이름이 맞닿는 것 · 품목은 원물 기준이라 가공 원료는 관할청 확인</div>`;
+  const draw = keep => {
+    if (!keep) shownA = 200;
+    const iRaw = $("#iq").value.trim(), cRaw = "", iqs = iRaw ? expand(iRaw) : [], cq = norm(iRaw), out = $("#iout");
+    const onlyOurs = $("#iours")?.checked; const rows = IMPR.filter(r => (!onlyOurs || r.mats.length) && (!st || impCls(r.st) === st) && (!iRaw || matchQ(iqs, r.item + "|" + r.mats.map(m => m[1]).join("|")) || r.mats.some(m => String(m[0]) === iRaw) || norm(r.cn) === cq || String(r.cc).toUpperCase() === iRaw.toUpperCase() || (cq.length >= 2 && norm(r.cn).startsWith(cq))));
+    if (!rows.length) { out.innerHTML = emptyBox("국가별 수입식품 품목정보에서 찾지 못했어요", "품목은 원물 이름이에요(예: 포도, 강낭콩). 원료가 들어온 기록은 수입 실적 탭에서 찾아보세요.", iRaw ? suggest(iRaw, [...new Set(IMPR.map(r => r.item))]) : suggest(cRaw, [...new Set(IMPR.map(r => r.cn))])) + `<div class="actions"><button class="abtn pri" data-go="imp" data-q="${esc(iRaw)}">${ic("truck-delivery")}원료 수입이력에서 찾기</button></div>` + src; return; }
+    rows.sort((x, y) => (y.mats.length ? 1 : 0) - (x.mats.length ? 1 : 0));
+    const data = { name: "수입허용_우리원료", head: ["국가", "국가코드", "품목", "품목코드", "구분", "우리 자재"], rows: rows.map(r => [r.cn, r.cc, r.item, r.ic, r.st, r.mats.map(m => `${m[0]} ${m[1]}`).join(" / ")]) };
+    out.innerHTML = `${iRaw ? synLine(iRaw, iqs) : ""}<div class="rhead"><b>${rows.length.toLocaleString()}건</b>${csvBtn("imp", data)}</div><div class="tw"><table class="t alt"><colgroup><col style="width:14%"><col style="width:24%"><col style="width:12%"><col style="width:50%"></colgroup><thead><tr><th>국가</th><th>품목</th><th>구분</th><th>우리 자재</th></tr></thead><tbody>${rows.slice(0, shownA).map(r => `<tr><td class="nm">${hl(r.cn, cRaw)} <span class="code sm">${esc(r.cc)}</span></td><td>${hlAny(r.item, iqs)}</td><td><span class="tag ${impCls(r.st)}" style="white-space:nowrap" title="${esc(r.st)}">${esc(impShort(r.st))}</span></td><td class="sm">${r.mats.map(m => `<div class="imr"><span class="mcode">${esc(m[0])}</span>${hlAny(m[1], iqs)}</div>`).join("")}</td></tr>`).join("")}</tbody></table></div>${rows.length > shownA ? `<button class="more" id="almore">더 보기</button>` : ""}${src}`;
+    { const mb = $("#almore"), tw = $("#iout .tw"); if (mb) { let busy = false; const more = () => { if (busy) return; busy = true; const st0 = tw ? tw.scrollTop : 0; shownA += 200; draw(true); const t2 = $("#iout .tw"); if (t2) t2.scrollTop = st0; }; mb.onclick = more; if (tw) tw.addEventListener("scroll", () => { if (tw.scrollTop + tw.clientHeight > tw.scrollHeight - 200) more(); }); new IntersectionObserver((es, io) => { if (es[0].isIntersecting) { io.disconnect(); more(); } }, { rootMargin: "200px" }).observe(mb); } }
+  };
+  $("#iq").addEventListener("input", deb(() => draw())); $("#iours").onchange = () => draw(); draw(); setTimeout(() => $("#iq")?.focus(), 0);
+}
+
+
+function cmpView(box) {
+  const names = getCmp(), xs = names.map(n => ITEMS.find(x => x.name === n)).filter(Boolean);
+  if (!xs.length) { box.innerHTML = `<div class="note gray">${ic("bulb")}<div>원료 카드의 <b>${ic("plus")}</b> 버튼이나 규격 화면의 <b>비교에 담기</b>로 최대 4개까지 담으면, 함량·규격·섭취량·기능성을 나란히 보여줘요.</div></div>`; return; }
+  const F = [["코드", x => "제3. " + x.code], ["구분", x => x.kind], ["기능성분(지표성분) 함량", x => x.content], ["규격 · 원료성 제품", x => x.spraw], ["규격 · 최종제품", x => x.spfin], ["일일섭취량", x => x.intake], ["기능성", x => x.func], ["원재료", x => x.rawm], ["섭취 시 주의사항", x => x.caution], ["시행 예정 개정", x => x.delay ? `${x.delay.no} · ${x.delay.when}` : ""]];
+  const data = { name: "원료비교", head: ["항목", ...xs.map(x => x.name)], rows: F.map(([k, f]) => [k, ...xs.map(x => f(x) || "")]) };
+  box.innerHTML = `<div class="rhead"><b>${xs.length}개 원료 비교</b><span>최대 4개 · 이 PC 브라우저에 저장돼요</span>${csvBtn("cmp", data)}<button class="xbtn" id="cmpClr">${ic("trash")}모두 빼기</button></div>
+    <div class="tw"><table class="t cmp"><thead><tr><th></th>${xs.map(x => `<th><button class="lnk" data-go="spec" data-q="${esc(x.name)}">${esc(x.name)}</button> ${cmpBtn(x.name, true)}</th>`).join("")}</tr></thead><tbody>${F.map(([k, f]) => `<tr><th>${k}</th>${xs.map(x => `<td>${esc(f(x) || "—").replace(/\n/g, "<br>")}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  $("#cmpClr").onclick = () => { store.set("pg_cmp", "[]"); cmpView(box); const n = $("#cmpN"); if (n) n.textContent = 0; };
+  box.querySelectorAll("[data-cmp]").forEach(b => b.addEventListener("click", () => setTimeout(() => cmpView(box), 0)));
+}
+
+
+const CHECK = [["홍삼","","식품원료 등재","고시형 원료","2-2"],["홍삼농축액","홍삼","식품원료 등재","고시형 원료","2-2"],["홍삼껍질추출물","홍삼","식품원료 등재","고시형 원료","2-2"],["인삼","","식품원료 등재","고시형 원료","2-1"],["red ginseng","","식품원료 등재","고시형 원료","2-2"],["루테인","","식품첨가물 품목","고시형 원료","2-26"],["밀크씨슬","","식품원료 등재","고시형 원료","2-14"],["밀크시슬","","식품원료 등재","고시형 원료","2-14"],["루꿀라","","식품원료 등재","인정 이력 없음",""],["루콜라","","식품원료 등재","인정 이력 없음",""],["pine bark","","식품원료 등재","개별인정형 원료",""],["굴","","식품원료 등재","개별인정형 원료",""],["굴추출물","굴","식품원료 등재","개별인정형 원료",""],["oyster extract","oyster","식품원료 등재","개별인정형 원료",""],["꿀","","식품원료 등재","인정 이력 없음",""],["요거트분말","요거트","목록 미등재","인정 이력 없음",""],["콤부차분말","콤부차","목록 미등재","인정 이력 없음",""],["석류","","식품원료 등재","개별인정형 원료",""],["감수","","목록 미등재","제조 사용 불가 원료",""],["마황","","목록 미등재","제조 사용 불가 원료",""],["요힘베","","목록 미등재","제조 사용 불가 원료",""],["알로에","","식품원료 등재","고시형 원료","2-47"],["가르시니아","","식품원료 등재","고시형 원료","2-25"],["프로바이오틱스","","식품원료 등재","고시형 원료","2-51"],["비타민C","","식품첨가물 품목","고시형 원료","1-14"],["아연","","식품첨가물 품목","고시형 원료","1-18"],["오메가3","","목록 미등재","고시형 원료","2-16"],["히알루론산","","식품첨가물 품목","고시형 원료","2-57"],["녹차추출물","","식품원료 등재","고시형 원료","2-6"],["강황","","제한적 사용 원료","개별인정형 원료",""],["흑마늘","마늘","식품원료 등재","고시형 원료","2-60"],["쏘팔메토","","목록 미등재","고시형 원료","2-28"],["코엔자임Q10","","목록 미등재","고시형 원료","2-9"],["MSM","","식품원료 등재","고시형 원료","2-55"],["대두이소플라본","","목록 미등재","고시형 원료","2-10"],["포스파티딜세린","","목록 미등재","고시형 원료","2-29"],["보스웰리아","","제한적 사용 원료","개별인정형 원료",""],["포도씨","포도","식품원료 등재","개별인정형 원료",""],["포도씨추출물","포도","식품원료 등재","개별인정형 원료",""],["적포도","포도","식품원료 등재","개별인정형 원료",""],["유기농강황","강황","제한적 사용 원료","개별인정형 원료",""],["백수오","","제한적 사용 원료","개별인정형 원료",""],["굴 추출물 분말","굴","식품원료 등재","개별인정형 원료",""],["홍삼 농축액","홍삼","식품원료 등재","고시형 원료","2-2"],["포도씨 추출물","포도","식품원료 등재","개별인정형 원료",""],["석류껍질추출물","석류","식품원료 등재","개별인정형 원료",""],["당근씨","당근","식품원료 등재","인정 이력 없음",""]];
+function vCheck(v) {
+  const rows = CHECK.map(([q, b, fd, hf, cd]) => { const A = analyzeMat(q), got = [A.base || "", A.food[2], A.hf[2], A.g3.map(x => x.code).join("/")], exp = [b, fd, hf, cd]; return { q, got, exp, ok: got.every((x, i) => x === exp[i]) }; });
+  const bad = rows.filter(r => !r.ok);
+  v.innerHTML = `<div class="panel"><h2 id="chk-sum">정답표 점검 — ${rows.length}개 중 ${bad.length ? `<b style="color:var(--red,#c00)">${bad.length}개 다름</b>` : "모두 같음"}</h2><table class="tbl"><thead><tr><th>원료</th><th>판단 기준</th><th>식품원료</th><th>건기식</th><th>고시형</th></tr></thead><tbody>${rows.map(r => `<tr style="${r.ok ? "" : "background:#fde8e8"}"><td>${esc(r.q)}</td>${r.got.map((x, i) => `<td>${esc(x)}${x !== r.exp[i] ? ` <small>(정답 ${esc(r.exp[i]) || "없음"})</small>` : ""}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+}
+
+ 
+let _TU = null; const testUsers = () => { if (_TU) return _TU; _TU = new Map(); GJ.forEach(d => { if (d.g === "시험법" || !/개별기준/.test(d.g)) return; const nm = d.t.replace(/_.*$/, ""); for (const m of d.x.matchAll(/제\s?4\.\s?(\d+-\d+)/g)) { const L = _TU.get(m[1]) || []; if (!L.includes(nm)) L.push(nm); _TU.set(m[1], L); } }); return _TU; };
+function vTest(v, q, sub) {
+  const m = modOf("test"), list = GJ.map((d, i) => ({ d, i })).filter(o => o.d.g === "시험법");
+  if (sub) { const o = list.find(x => String(x.i) === sub); if (o) return testDetail(v, o.d, q); }
+  v.innerHTML = head(modOf("law")) + lawTabs("test") + `<div class="panel">${searchBox("tq", "시험법·성분명", q, ["붕해", "비타민씨", "진세노사이드", "식이섬유", "프로바이오틱스"])}<div id="tout" style="margin-top:14px"></div></div>`;
+  const NX = list.map(o => norm(o.d.x));
+  bindSearch("tq", () => {
+    const q = $("#tq").value.trim(), qs = q ? expand(q) : [];
+    let rows = list.map((o, k) => ({ ...o, t: !q || matchQ(qs, o.d.t), b: q && qs.some(t => NX[k].includes(t)) })).filter(o => !q || o.t || o.b);
+    rows.sort((a, b) => b.t - a.t);
+    const U = testUsers(), SEC = { "1": "1. 일반원칙", "2": "2. 일반 시험법 (붕해·중금속·미생물 등)", "3": "3. 성분별 시험법" };
+    $("#tout").innerHTML = (q ? synLine(q, qs) : "") + (rows.length ? Object.keys(SEC).map(s => { const rs = rows.filter(o => String(o.d.c).split("-")[0] === s); return rs.length ? `<div class="tsec">${SEC[s]} <small>${rs.length}</small></div><div class="tw"><table class="t tstt"><thead><tr><th>번호</th><th>시험법</th><th>이 시험법을 쓰는 원료</th><th></th></tr></thead><tbody>${rs.map(o => { const us = U.get(o.d.c) || [], eq = (o.d.x.match(/\[수식:/g) || []).length; return `<tr class="clk" data-go="test" data-sub="${o.i}" data-q="${esc(q)}"><td class="code">${esc(o.d.c)}</td><td><b>${hl(o.d.t, q)}</b>${!o.t && o.b ? ' <span class="tag amber">본문에 언급</span>' : ""}</td><td class="tus" title="${esc(us.join(", "))}">${us.length ? esc(us.join(", ")) : ""}</td><td class="tnum">${eq ? `계산식 ${eq}` : ""}</td></tr>`; }).join("")}</tbody></table></div>` : ""; }).join("") : emptyBox("공전 시험법에서 찾지 못했어요", "식품공전 일반시험법일 수 있어요 — 공전 원문 → 관련 고시에서 찾아보세요.", suggest(q, list.map(o => o.d.t))));
+  });
+}
+function testDetail(v, d, q) {
+  v.innerHTML = `<button class="back" data-go="test" data-q="${esc(q)}">${ic("arrow-left")}시험법 목록</button><div class="panel"><div class="dhead"><h2>${esc(d.t)}</h2><span class="code">제4. ${esc(d.c)}</span></div><div style="color:var(--ink-3);font-size:13px;margin-bottom:12px">「건강기능식품의 기준 및 규격」 ${GJNO}</div><div class="law">${lawHtml(d.x.split("\n"), q)}</div></div>`;
+  const mk = v.querySelector("mark"); if (mk) setTimeout(() => mk.scrollIntoView({ block: "center" }), 0);
+}
+
+
+let LAWL = null, lawCbs = [], lawLoading = false;
+function loadLaw(cb) { if (LAWL) return cb && cb(); if (cb) lawCbs.push(cb); if (lawLoading) return; lawLoading = true; const s = document.createElement("script"); s.src = DBU("고시.js"); s.onload = () => { LAWL = window.LAW.map(d => ({ ...d, lines: d.x.split("\n") })); lawCbs.forEach(f => f()); lawCbs = []; }; document.body.appendChild(s); }
+const LISTS = [
+  { id: "a1", name: "식품에 사용할 수 있는 원료", src: "식품공전 [별표 1]", rows: () => M.filter(r => r.source === "식품원료(별표1)"), cols: [["고유번호", r => r.id, "code"], ["명칭", r => r.name, "nm"], ["이명", r => dash(r.aliases)], ["학명", r => dash(r.latin)], ["사용부위", r => dash(r.part)]] },
+  { id: "a2", name: "제한적으로 사용할 수 있는 원료", src: "식품공전 [별표 2]", rows: () => M.filter(r => r.source === "식품원료(별표2)"), cols: [["고유번호", r => r.id, "code"], ["명칭", r => r.name, "nm"], ["이명", r => dash(r.aliases)], ["사용부위", r => dash(r.part)], ["사용조건", r => dash(r.condition)]] },
+  { id: "a3", name: "한시적 기준에서 전환된 원료", src: "식품공전 [별표 3]", rows: () => M.filter(r => r.source === "식품원료(별표3)"), cols: [["고유번호", r => r.id, "code"], ["명칭", r => r.name, "nm"], ["사용부위", r => dash(r.part)], ["제조·사용조건", r => dash(r.condition)]] },
+  { id: "ind", name: "건기식 개별인정 원료", src: "식약처 인정현황 API", rows: () => INDIV, cols: [["원료명", r => r.n, "nm"], ["인정번호", r => r.no, "code"], ["업체", r => r.co || ""], ["기능성", r => r.f], ["섭취량", r => r.d]] },
+  { id: "g5", name: "건기식 제조 사용불가 원료", src: "건기식 공전 [별표 5]", rows: () => M.filter(r => /금지/.test(r.source)), cols: [["원료명", r => r.name, "nm"], ["학명", r => dash(r.latin)], ["이명", r => dash(r.aliases)]] }
+];
+const lawTabs = tab => `<div class="tabs">${[["toc", "공전 본문"], ["annex", "별표"], ["test", "시험법"], ["rev", "개정·시행 예정"], ["lists", "사용가부 목록"], ["search", "관련 고시 검색"]].map(([k, n]) => `<button ${k === "test" ? 'data-go="test"' : `data-go="law" data-sub="${k}"`} aria-selected="${tab === k}">${n}</button>`).join("")}</div>`;
+function vLaw(v, q, sub) {
+  const m = modOf("law"), tab = (sub || "toc").split(":")[0];
+  v.innerHTML = head(m) + lawTabs(tab) + `<div id="lv"></div>`;
+  const box = $("#lv");
+  if (tab === "toc") {
+    const groups = [...new Set(GJ.map(d => d.g))].filter(g => g !== "별표" && g !== "개정·부칙");
+    const NAME = { "총칙·공통기준": "총칙 · 공통 기준", "개별기준 · 개요": "개별 기준 개요", "개별기준 · 영양성분": "1. 영양성분", "개별기준 · 기능성 원료": "2. 기능성 원료", "시험법": "제4. 시험법" };
+    box.innerHTML = `<div class="two"><div class="side">${groups.map(g => { const ds = GJ.map((d, i) => ({ d, i })).filter(o => o.d.g === g); return `<details ${g === "총칙·공통기준" ? "open" : ""}><summary>${ic("folder")}${esc(NAME[g] || g)}<span class="n">${ds.length}</span></summary>${ds.map(o => `<button data-doc="${o.i}">${/\d-/.test(o.d.c) ? `<span class="c">${esc(o.d.c)}</span>` : ""}${esc(o.d.t.replace(/_삭제_/, "<삭제>").replace(/_/g, "/"))}</button>`).join("")}</details>`; }).join("")}</div><div class="panel law" id="doc"></div></div>`;
+    const open = i => { const d = GJ[i]; $$("#lv .side button").forEach(b => b.setAttribute("aria-current", +b.dataset.doc === i)); $("#doc").innerHTML = `<div class="dhead"><h2 style="font-size:24px">${esc(d.t.replace(/_/g, "/"))}</h2>${/\d-/.test(d.c) ? `<span class="code">${esc(d.c)}</span>` : ""}</div><div style="color:var(--ink-3);font-size:13px;margin-bottom:8px">「건강기능식품의 기준 및 규격」 ${GJNO}</div>${lawHtml(d.x.split("\n"), q)}`; };
+    $("#lv .side").onclick = e => { const b = e.target.closest("[data-doc]"); if (b) { open(+b.dataset.doc); if (innerWidth < 980) $("#doc").scrollIntoView({ behavior: "smooth" }); } };
+    open(GJ.findIndex(d => d.t === "총칙"));
+  } else if (tab === "annex") {
+    const an = GJ.map((d, i) => ({ d, i })).filter(o => o.d.g === "별표");
+    const ANDESC = { 1: "검체 채취 시 무작위 추출", 2: "라벨 '1일 영양성분 기준치 대비 %' 계산 기준", 3: "영양소별 권장·상한 섭취량", 4: "공전 시험법 대신 식품공전 등 다른 시험법을 쓰는 항목", 5: "건강기능식품 원료로 쓸 수 없는 동·식물" };
+    const at = o => { const m = o.d.x.match(/\[별표\s*(\d)\]\s*([^\n]+)/); return m ? [m[1], m[2].trim()] : ["", o.d.t]; };
+    box.innerHTML = `<div class="antabs">${an.map(o => { const [k, t] = at(o); return `<button data-an="${o.i}" aria-selected="false" title="${esc(ANDESC[k] || "")}">[별표 ${k}] ${esc(t)}</button>`; }).join("")}<span class="anlk">식품공전 <button data-go="law" data-sub="lists:a1">식품원료 목록 ${ic("arrow-right")}</button><button data-go="pest">농약 잔류기준 ${ic("arrow-right")}</button></span></div><div class="panel law" id="anv" hidden style="margin-top:12px"></div>`;
+    $$("#lv [data-an]").forEach(b => b.onclick = () => { $$("#lv [data-an]").forEach(x => x.setAttribute("aria-selected", x === b)); const d = GJ[+b.dataset.an]; const p = $("#anv"); p.hidden = false; { const [k, t] = at({ d }); p.innerHTML = `<div class="dhead"><h2 style="font-size:22px">[별표 ${k}] ${esc(t)}</h2></div>${ANDESC[k] ? `<div style="color:var(--ink-3);font-size:13px;margin:-4px 0 10px">${esc(ANDESC[k])}</div>` : ""}${lawHtml(d.x.split("\n").slice(1), "")}`; } });
+    { const k = (sub || "").split(":")[1]; if (k) { const o = an.find(o => new RegExp("^별표" + k + "_").test(o.d.t)); if (o) $(`#lv [data-an="${o.i}"]`)?.click(); } else $("#lv [data-an]")?.click(); }
+  } else if (tab === "rev" && (sub || "").split(":")[1] !== "hist") {
+    const nUp = ITEMS.filter(x => x.delay).length;
+    box.innerHTML = `<div class="tabs sm" id="rvsub"><button data-go="law" data-sub="rev" aria-selected="true">시행 예정 ${nUp}</button><button data-go="law" data-sub="rev:hist" aria-selected="false">개정 이력</button></div><div id="rvup"></div>`;
+    vRev($("#rvup"), q);
+  } else if (tab === "rev") {
+    const plan = I ? I.related.filter(r => r.stage === "시행예정") : [];
+    box.innerHTML = `<div class="tabs sm" id="rvsub"><button data-go="law" data-sub="rev" aria-selected="false">시행 예정 ${ITEMS.filter(x => x.delay).length}</button><button data-go="law" data-sub="rev:hist" aria-selected="true">개정 이력</button></div>${plan.length ? `<div class="note warn" style="margin-bottom:14px">${ic("calendar-event")}<div><b>아직 시행 전인 관련 고시</b> ${plan.map(r => `「${esc(r.name)}」 제${esc(r.no)}호 (${fmtDate(r.eff)} 시행)`).join(" · ")}</div></div>` : ""}<div class="panel"><div class="sbar"><label class="sbox">${ic("search")}<input id="rvq" placeholder="원료명·조항·연도" autocomplete="off"></label></div><div id="rvo" class="out"></div></div>`;
+    const draw = () => { const qq = $("#rvq").value.trim(); const rows = REV.filter(r => !qq || (r.no + r.body).toLowerCase().includes(qq.toLowerCase())); $("#rvo").innerHTML = rows.slice(0, 30).map(r => { const [main, ...b] = r.body.split(/부\s*칙/); const dl = [...new Set(futureDates(b.join(" ")).map(x => x.txt))]; return `<div class="item" style="background:var(--card)"><div class="h"><span class="nm">${hl(r.no, qq)}</span>${dl.map(x => `<span class="tag orange">${esc(x)}</span>`).join("")}</div><div style="font-size:14px;margin-top:6px">${hl(main.replace(/\s*○\s*/g, "\n· ").trim(), qq).replace(/\n/g, "<br>")}</div>${b.length ? `<details class="acc"><summary>부칙 <small>시행일·적용례·경과조치</small></summary><div class="in" style="font-size:13.5px">${hl("부칙" + b.join("부칙"), qq)}</div></details>` : ""}</div>`; }).join("") || emptyBox("찾지 못했어요", "", null); };
+    $("#rvq").addEventListener("input", deb(draw)); draw();
+  } else if (tab === "lists") {
+    const lid = (sub || "").split(":")[1] || "a1", L = LISTS.find(x => x.id === lid) || LISTS[0], rows = L.rows();
+    box.innerHTML = `<div class="ltiles">${LISTS.map(x => `<button data-go="law" data-sub="lists:${x.id}" data-q="${esc(q)}" aria-selected="${x.id === L.id}" class="lt ${x.id}"><span class="lsrc">${esc(x.src)}</span><b>${esc(x.name)}</b><span class="lcnt">${x.rows().length.toLocaleString()}<small>건</small></span></button>`).join("")}</div><div class="panel"><div style="font-size:13px;color:var(--ink-3);margin-bottom:8px">${esc(L.src)} · ${rows.length.toLocaleString()}건</div>${searchBox("lq", "이 목록에서 찾기", q, null)}<div id="lo" class="out"></div></div>`;
+    const HAY = rows.map(r => norm(L.cols.map(([, f]) => f(r)).join("|")));
+    let shown = 200;
+    const draw = () => { const qq = $("#lq").value.trim(), qs = qq ? expand(qq) : [], idx = []; HAY.forEach((h, i) => { if (!qq || qs.some(t => h.includes(t))) idx.push(i); }); $("#lo").innerHTML = idx.length ? `${qq ? synLine(qq, qs) : ""}<div class="rhead"><b>${idx.length.toLocaleString()}건</b>${csvBtn("list", { name: L.name, head: L.cols.map(c => c[0]), rows: idx.map(i => L.cols.map(([, f]) => f(rows[i]))) })}</div><div class="tw"><table class="t lst"><thead><tr>${L.cols.map(([h]) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${idx.slice(0, shown).map(i => `<tr>${L.cols.map(([, f, c]) => `<td${c ? ` class="${c}"` : ""}>${hl(f(rows[i]), qq)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>${idx.length > shown ? `<button class="more" id="lmore">200건 더 보기 ${ic("chevron-down")}</button>` : ""}` : emptyBox("이 목록에서 찾지 못했어요", "", suggest(qq, rows.map(r => L.cols[1][1](r)))); const mb = $("#lmore"); if (mb) mb.onclick = () => { shown += 200; draw(); }; };
+    bindSearch("lq", draw);
+  } else {
+    box.innerHTML = `<div class="panel"><div class="sbar"><label class="sbox">${ic("search")}<input id="gq" placeholder="키워드" value="${esc(q)}" autocomplete="off"></label><select class="sel" id="gdoc"><option value="">전체 (공전 + 관련 고시)</option><option value="gj">건기식 공전</option></select></div><div class="two" style="margin-top:14px;grid-template-columns:340px minmax(0,1fr)"><div class="hits" id="gh" style="max-height:calc(100vh - 260px);overflow:auto"></div><div class="panel law" id="gv" style="max-height:calc(100vh - 260px);overflow:auto;box-shadow:none"><div class="empty">${ic("file-search")}<b>왼쪽 결과를 누르면 원문이 열려요</b></div></div></div></div>`;
+    const NX = GJ.map(d => d.x.toLowerCase()); let NXN = null;
+    const snip = (raw, lq, qs) => { const p = Math.max(0, raw.toLowerCase().indexOf(lq)); return hlAny(raw.slice(Math.max(0, p - 30), p + 90).replace(/^\|\s*|\s*\|$/g, "").replace(/\s*\|\s*/g, " · ").replace(/\s+/g, " "), qs); };
+    const draw = () => {
+      const qq = $("#gq").value.trim(), lq = qq.toLowerCase(), f = $("#gdoc").value, out = $("#gh"), qs = qq ? expand(qq) : [];
+      if (!NXN) NXN = GJ.map(d => norm(d.x));
+      if (!lq) { out.innerHTML = `<div class="note gray">${ic("bulb")}<div>공전과 식품공전·식품첨가물공전·기능성원료 인정규정·표시기준·건기식법령 원문에서 찾아요.</div></div>`; return; }
+      let h = "";
+      if (!f || f === "gj") { const hits = GJ.map((d, i) => ({ d, i })).filter(o => qs.some(t => NXN[o.i].includes(t))); if (hits.length) h += `<div style="font-weight:700;font-size:13px;margin:4px 2px 8px;color:var(--indigo)">건기식 공전 · ${hits.length}개 항목</div>` + hits.slice(0, 80).map(o => `<button class="hit" data-gj="${o.i}"><b>${esc(o.d.c)} ${esc(o.d.t.replace(/_/g, "/"))}</b><div class="s">…${snip(o.d.x, lq, qs)}…</div></button>`).join(""); }
+      if (LAWL && f !== "gj") { let n = 0; const hits = []; LAWL.forEach((d, di) => { if (f && d.k + "|" + d.s !== f) return; if (!d.nl) d.nl = d.lines.map(norm); d.nl.forEach((l, li) => { if (qs.some(t => l.includes(t))) { n++; if (hits.length < 200) hits.push({ di, li }); } }); }); if (n) { h += `<div style="font-weight:700;font-size:13px;margin:12px 2px 8px;color:var(--indigo)">관련 고시 · ${n.toLocaleString()}곳${n > 200 ? " (200곳 표시)" : ""}</div>`; let prev = -1; for (const x of hits) { const d = LAWL[x.di], l = d.lines[x.li]; if (x.di !== prev) { h += `<div style="font-size:12.5px;color:var(--ink-2);margin:8px 2px 4px">${ic("file-text")} ${esc(d.n)}${d.s === "시행예정" ? ' <span class="tag orange">시행예정</span>' : ""}</div>`; prev = x.di; } h += `<button class="hit" data-law="${x.di}:${x.li}"><div class="s">…${snip(l, lq, qs)}…</div></button>`; } } }
+      out.innerHTML = h ? synLine(qq, qs) + h : emptyBox("찾지 못했어요", "다른 표현으로 찾아보세요.", null);
+    };
+    const openLaw = (di, li, before = 30, after = 100) => { const d = LAWL[di], qq = $("#gq").value.trim(), a = Math.max(0, li - before), b = Math.min(d.lines.length, li + after), p = $("#gv"); p.innerHTML = `<div class="dhead"><h2 style="font-size:20px">「${esc(d.n)}」</h2>${d.s === "시행예정" ? `<span class="tag orange">시행예정 ${fmtDate(d.eff)}</span>` : '<span class="tag green">시행중</span>'}</div><div style="color:var(--ink-3);font-size:13px">제${esc(d.no)}호 · ${esc(d.f)} · ${a + 1}–${b}줄</div>${a > 0 ? `<button class="more" id="gu">${ic("chevron-up")}위로 더 보기</button>` : ""}${lawHtml(d.lines.slice(a, b), qq, a + 1)}${b < d.lines.length ? `<button class="more" id="gd">${ic("chevron-down")}아래로 더 보기</button>` : ""}`; const u = $("#gu"), dn = $("#gd"); if (u) u.onclick = () => openLaw(di, li, before + 150, after); if (dn) dn.onclick = () => { const st = p.scrollTop; openLaw(di, li, before, after + 250); p.scrollTop = st; }; if (before === 30 && after === 100) { const mk = p.querySelector("mark"); p.scrollTop = mk ? mk.offsetTop - p.offsetTop - 80 : 0; } };
+    $("#gh").onclick = e => { { const s = e.target.closest("[data-gj],[data-law]"); if (s) $("#gh").dataset.sel = s.dataset.gj !== undefined ? `[data-gj="${s.dataset.gj}"]` : `[data-law="${s.dataset.law}"]`; } const g = e.target.closest("[data-gj]"); if (g) { const d = GJ[+g.dataset.gj], qq = $("#gq").value.trim(); $("#gv").innerHTML = `<div class="dhead"><h2 style="font-size:20px">${esc(d.t.replace(/_/g, "/"))}</h2><span class="code">${esc(d.c)}</span></div>${lawHtml(d.x.split("\n"), qq)}`; const mk = $("#gv mark"); if (mk) $("#gv").scrollTop = mk.offsetTop - $("#gv").offsetTop - 80; return; } const l = e.target.closest("[data-law]"); if (l) { const [a, b] = l.dataset.law.split(":").map(Number); openLaw(a, b); } };
+    loadLaw(() => { if (!$("#gdoc")) return; const seen = new Map(); LAWL.forEach(d => { const k = d.k + "|" + d.s; if (!seen.has(k)) seen.set(k, d); }); $("#gdoc").insertAdjacentHTML("beforeend", [...seen].map(([k, d]) => `<option value="${esc(k)}">${esc(d.n)}${d.s === "시행예정" ? " (시행예정)" : ""}</option>`).join("")); draw(); });
+    $("#gq").addEventListener("input", deb(() => { const qv = $("#gq").value.trim(); if (route.q !== qv) { route.q = qv; try { history.replaceState(history.state, "", "#" + [route.m, qv, route.sub].map(s => encodeURIComponent(s || "")).join("/").replace(/\/+$/, "")); } catch (e) {} } draw(); }, 300)); $("#gdoc").onchange = draw; draw(); setTimeout(() => $("#gq")?.focus(), 0);
+  }
+}
+
+
+const fromHash = () => { const hp = location.hash.slice(1).split("/").map(s => { try { return decodeURIComponent(s); } catch (e) { return s; } }); if (hp[0] && /^[a-z]+$/.test(hp[0])) { try { go(hp[0], hp[1] || "", hp[2] || ""); return true; } catch (e) {} } return false; };
+window.addEventListener("hashchange", () => { go.fromHist = true; const st = history.state || {}; go.restoreY = st.y || 0; go.restoreVS = st.vs || null; go.depth = st.d !== undefined ? st.d : Math.max(0, (go.depth || 0) - 1); const cur = "#" + [route.m, route.q, route.sub].map(s => encodeURIComponent(s || "")).join("/").replace(/\/+$/, ""); if (location.hash !== cur) fromHash(); });
+if (!fromHash()) { try { const r = JSON.parse(store.get("pg_route") || "null"); if (r && r.m && r.m !== "home") go(r.m, r.q || "", r.sub || ""); else go("home"); } catch (e) { go("home"); } }
+
+(() => {
+  const nap = async () => { await new Promise(r => setTimeout(r, 0)); while (window.__dxBusy) await new Promise(r => setTimeout(r, 120)); };  
+  const warm = async () => {
+    try {
+      
+      const pImh = new Promise(r => loadImh(r)); await pImh; await nap();
+      const pRest = (async () => { for (const f of [loadDomCo, () => DOMIDX ? 0 : loadDomYears([]), loadDomMk, loadForec]) { await nap(); await f(); } })();
+      if (!IMHN) { const N = []; for (let i = 0; i < IMHR.length; i += 4000) { await nap(); if (IMHN) break; for (const r of IMHR.slice(i, i + 4000)) N.push({ a: norm(`${r.itm}|${r.ko}|${r.en}|${r.raw}`), b: norm(`${r.mc}|${r.xc}|${r.mf}|${r.im}`) }); } if (!IMHN && N.length === IMHR.length) IMHN = N; }
+      await pRest; if (window.SUPM && SUPM.src === "rdb") { supReset(); SUPWC.clear(); rdbEvid.D = rdbEvid.I = null; }   window.__warmMs = Math.round(performance.now());  
+       
+      if (window.WEB_LIGHT) return; const allY = (DOMIDX && DOMIDX.years || []).map(x => x[0]).sort((a, b) => b - a);
+      for (const c of [allY.slice(0, 2), allY.slice(2, 8), allY.slice(8)]) { if (c.length) { await loadDomYears(c); await nap(); } }
+      await nap(); await new Promise(r => loadProd(r)); window.__warm2Ms = Math.round(performance.now());
+    } catch (e) {}
+  };
+  (window.requestIdleCallback ? requestIdleCallback(warm, { timeout: 800 }) : setTimeout(warm, 300));
+})();

@@ -1,0 +1,22 @@
+{
+ "head": "<link rel=\"stylesheet\" href=\"https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css\">\n<link rel=\"stylesheet\" href=\"https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css\">",
+ "body": "<div class=\"shell\">\n<aside class=\"snav\">\n  <button class=\"brand\" data-go=\"home\"><span class=\"logo\" title=\"원료 통합조회\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 15c0-5.5 4-9 10-9 0 6-3.5 10-9 10\"/><path d=\"M5 19c2-4 4.5-6.5 7.5-8\"/><circle cx=\"16.5\" cy=\"16.5\" r=\"3\"/><path d=\"M18.7 18.7L21 21\"/></svg></span><span><b>원료 통합조회</b></span></button>\n  <nav class=\"mods\" id=\"mods\"></nav>\n  <div class=\"ver\" id=\"ver\"></div>\n</aside>\n<div class=\"mainc\">\n  <div class=\"topbar\"><div class=\"pt\" id=\"pt\"></div><label class=\"hsearch\"><i class=\"ti ti-search\"></i><input id=\"hq\" placeholder=\"원료 찾기 — 이름·영문·학명\" autocomplete=\"off\" list=\"hqdl\"><datalist id=\"hqdl\"></datalist></label></div><button class=\"bkbtn\" id=\"bkbtn\" title=\"보던 화면으로 돌아가기 (Alt+←)\" onclick=\"history.back()\" hidden><i class=\"ti ti-arrow-left\"></i><span>이전 화면</span></button>\n  <div class=\"wrap\" id=\"view\"></div>\n</div>\n</div>",
+ "static": [
+  "정보.js",
+  "원료.js",
+  "공전.js",
+  "농약.js",
+  "개별인정.js",
+  "첨가물.js",
+  "동물약.js",
+  "수입.js",
+  "최신.js",
+  "우리자재.js",
+  "원료DB.js",
+  "자재원료대응.js",
+  "안전.js",
+  "거래업체.js",
+  "거래업체_별칭.js",
+  "동명업체.js"
+ ]
+}

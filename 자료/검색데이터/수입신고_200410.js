@@ -1,0 +1,1 @@
+window.IMM_200410=JSON.parse("[[20041005,\"20040918~20550917\",\"PS 칲스 딜라이트 커피맛쿠키 카라멜칲스\",\"CHIPS DELIGHT COFFEE COOKIES CARAMEL CHI\",1,21,22,21,8,-1,0,\"\"]]");

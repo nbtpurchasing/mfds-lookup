@@ -1,0 +1,108 @@
+# 매일 07:30(한국 시각) 공공 자료를 받아 웹사이트를 새로 만든다. PC가 꺼져 있어도 돈다.
+#  - API 키는 저장소 Secrets(FOODSAFETY_KEY, DATA_GO_KR_KEY)에만 있고, 화면·기록에 나오지 않는다
+#  - 받아 둔 원본 자료는 'data' 가지에 보관(다음 날 바뀐 것만 받으려고)
+#  - 법제처(공전·고시)는 등록된 PC IP에서만 열려서 여기서는 받지 않는다
+name: daily-refresh
+on:
+  schedule:
+    - cron: "30 22 * * *"
+  workflow_dispatch:
+  # 화면 코드·엔진을 고쳐 올리면 바로 다시 만든다
+  push:
+    branches: [main]
+    paths: [".github/workflows/daily.yml", "engine/**", "tools/**", "app/**"]
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: daily-refresh
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 240
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: repo
+      - uses: actions/checkout@v4
+        with:
+          ref: data
+          path: datab
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: prepare
+        env:
+          FS_KEY: ${{ secrets.FOODSAFETY_KEY }}
+          DG_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: |
+          $E = "repo/engine"
+          node repo/tools/data_io.js unpack datab $E
+          @{ foodsafetykorea = $env:FS_KEY; data_go_kr = $env:DG_KEY } | ConvertTo-Json | Out-File "$E/엔진/api_keys.json" -Encoding utf8NoBOM
+          New-Item -ItemType Directory -Force "$E/out/자료/검색데이터" | Out-Null
+          Copy-Item repo/app/app.js "$E/out/원료 통합조회.html"
+      - name: fetch
+        working-directory: repo/engine/엔진
+        run: |
+          $fail = 0
+          $steps = @(
+            @("건기식 품목제조신고·회수·업체", "fetch_foodsafety.js", "--only-c003"),
+            @("수입신고(바뀐 달만)", "fetch_import_month.js", "--max-min", "60"),
+            @("국가별 수입허용", "check_import_changes.js"),
+            @("국내식품 전체 파일", "fetch_domestic_file.js"),
+            @("국내식품 원재료 변경분", "fetch_domestic_raw.js", "--daily"),
+            @("국내식품 품목제조 변경분", "fetch_domestic_food.js", "--daily")
+          )
+          if ((Get-Date).ToUniversalTime().AddHours(9).DayOfWeek -eq "Monday") { $steps += ,@("건기식 기준규격·인정현황 등", "fetch_foodsafety.js") }
+          foreach ($s in $steps) {
+            Write-Host "::group::$($s[0])"
+            node @($s[1..($s.Length-1)])
+            if ($LASTEXITCODE -ne 0) { $fail++; Write-Host "::warning::$($s[0]) 실패 — 이전 자료 유지" }
+            Write-Host "::endgroup::"
+          }
+          "실패 단계 $fail 개"
+      - name: build data
+        working-directory: repo/engine/엔진
+        run: node build_search_data.js
+      - name: make site
+        run: node repo/tools/make_site.js --app=repo/app "--data=repo/engine/out/자료/검색데이터" --out=_site
+      - name: save raw data
+        run: |
+          Remove-Item "repo/engine/엔진/api_keys.json" -Force
+          New-Item -ItemType Directory -Force newdata | Out-Null
+          node repo/tools/data_io.js pack repo/engine newdata
+          Set-Location newdata
+          git init -q -b data
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git config core.quotepath false
+          git add -A
+          git commit -q -m "원본 자료 $((Get-Date).ToUniversalTime().AddHours(9).ToString('yyyy-MM-dd HH:mm'))"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" data
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: _site
+          include-hidden-files: true
+          retention-days: 3
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.d.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: _site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: d
+        uses: actions/deploy-pages@v4

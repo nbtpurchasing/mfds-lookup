@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>원료 통합조회</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="app.css?v=202612211446">
+</head>
+<body class="web">
+<div class="shell">
+<aside class="snav">
+  <button class="brand" data-go="home"><span class="logo" title="원료 통합조회"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 15c0-5.5 4-9 10-9 0 6-3.5 10-9 10"/><path d="M5 19c2-4 4.5-6.5 7.5-8"/><circle cx="16.5" cy="16.5" r="3"/><path d="M18.7 18.7L21 21"/></svg></span><span><b>원료 통합조회</b></span></button>
+  <nav class="mods" id="mods"></nav>
+  <div class="ver" id="ver"></div>
+</aside>
+<div class="mainc">
+  <div class="topbar"><div class="pt" id="pt"></div><label class="hsearch"><i class="ti ti-search"></i><input id="hq" placeholder="원료 찾기 — 이름·영문·학명" autocomplete="off" list="hqdl"><datalist id="hqdl"></datalist></label></div><button class="bkbtn" id="bkbtn" title="보던 화면으로 돌아가기 (Alt+←)" onclick="history.back()" hidden><i class="ti ti-arrow-left"></i><span>이전 화면</span></button>
+  <div class="wrap" id="view"></div>
+</div>
+</div>
+<div class="webfoot">자료 출처: 식품의약품안전처(식품안전나라 Open API), 공공데이터포털(data.go.kr), 법제처 국가법령정보센터 — 매일 자동으로 받아 정리한 공공 데이터예요. 이 기관들의 공식 사이트가 아니에요. 최종 판단 전에 원문을 확인해 주세요.</div>
+<script>window.WEBVER="202612211446"; window.WEB_LIGHT=true;</script>
+<script src="자료/검색데이터/정보.js?v=202612211446"></script>
+<script src="자료/검색데이터/원료.js?v=202612211446"></script>
+<script src="자료/검색데이터/공전.js?v=202612211446"></script>
+<script src="자료/검색데이터/농약.js?v=202612211446"></script>
+<script src="자료/검색데이터/개별인정.js?v=202612211446"></script>
+<script src="자료/검색데이터/첨가물.js?v=202612211446"></script>
+<script src="자료/검색데이터/동물약.js?v=202612211446"></script>
+<script src="자료/검색데이터/수입.js?v=202612211446"></script>
+<script src="자료/검색데이터/최신.js?v=202612211446"></script>
+<script src="자료/검색데이터/안전.js?v=202612211446"></script>
+<script src="자료/검색데이터/동명업체.js?v=202612211446"></script>
+<script src="app.js?v=202612211446"></script>
+</body>
+</html>

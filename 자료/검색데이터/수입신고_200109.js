@@ -1,0 +1,1 @@
+window.IMM_200109=JSON.parse("[[20010920,\"20010702~30040701\",\"엠에스에프 파인애플 통조림\",\"MSF SLICED PINEAPPLE IN LIGHT SYRUP\",1,1,1,1,1,-1,0,\"\"]]");
