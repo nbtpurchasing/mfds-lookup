@@ -6,7 +6,8 @@ name: daily-refresh
 on:
   schedule:
     - cron: "17 19 * * *"
-    - cron: "17 3 * * *" # 낮 12:17 한 번 더
+    # 낮에는 가볍게 여러 번(한국 시각 10:47, 13:47, 16:47, 19:47): 오래 걸리는 수입신고는 10분까지만 받고 나머지는 다음 회차에 이어 받음
+    - cron: "47 1,4,7,10 * * *"
   workflow_dispatch:
   # 화면 코드·엔진을 고쳐 올리면 바로 다시 만든다
   push:
@@ -63,9 +64,11 @@ jobs:
         working-directory: repo/engine/엔진
         run: |
           $fail = 0
+          $min = if ("${{ github.event.schedule }}" -like "47 *") { "10" } else { "60" }
           $steps = @(
             @("건기식 품목제조신고·회수·업체", "fetch_foodsafety.js", "--only-c003"),
-            @("수입신고(바뀐 달만)", "fetch_import_month.js", "--max-min", "60"),
+            @("건기식 실시간 맞추기", "../../tools/c003_live.js", ".."),
+            @("수입신고(바뀐 달만)", "fetch_import_month.js", "--max-min", $min),
             @("국가별 수입허용", "check_import_changes.js"),
             @("국내식품 전체 파일", "fetch_domestic_file.js"),
             @("국내식품 원재료 변경분", "fetch_domestic_raw.js", "--daily"),
