@@ -52,6 +52,8 @@ jobs:
           Remove-Item "$E/원본자료/관련고시", "$E/데이터/공전원문" -Recurse -Force -ErrorAction SilentlyContinue
           Copy-Item "lawb/원본자료/*" "$E/원본자료" -Recurse -Force
           Copy-Item "lawb/데이터/*" "$E/데이터" -Recurse -Force
+          node repo/tools/pc_import.js lawb datab $E
+          if ($LASTEXITCODE) { throw "수입허용 자료 넣기 실패" }
           @{ foodsafetykorea = $env:FS_KEY; data_go_kr = $env:DG_KEY } | ConvertTo-Json | Out-File "$E/엔진/api_keys.json" -Encoding utf8NoBOM
           New-Item -ItemType Directory -Force "$E/out/자료/검색데이터" | Out-Null
           Copy-Item repo/app/app.js "$E/out/원료 통합조회.html"
