@@ -6,6 +6,7 @@ name: daily-refresh
 on:
   schedule:
     - cron: "17 19 * * *"
+    - cron: "17 3 * * *" # 낮 12:17 한 번 더
   workflow_dispatch:
   # 화면 코드·엔진을 고쳐 올리면 바로 다시 만든다
   push:
@@ -58,6 +59,7 @@ jobs:
           New-Item -ItemType Directory -Force "$E/out/자료/검색데이터" | Out-Null
           Copy-Item repo/app/app.js "$E/out/원료 통합조회.html"
       - name: fetch
+        if: ${{ !contains(github.event.head_commit.message, '[app-only]') }} # 화면만 고친 때는 받아 둔 자료로 바로 만듦
         working-directory: repo/engine/엔진
         run: |
           $fail = 0
@@ -98,6 +100,7 @@ jobs:
       - name: make site
         run: node repo/tools/make_site.js --app=repo/app "--data=repo/engine/out/자료/검색데이터" --out=_site
       - name: save raw data
+        if: ${{ !contains(github.event.head_commit.message, '[app-only]') }} # 화면만 고친 때는 받아 둔 자료로 바로 만듦
         run: |
           Remove-Item "repo/engine/엔진/api_keys.json" -Force
           New-Item -ItemType Directory -Force newdata | Out-Null

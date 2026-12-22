@@ -52,6 +52,10 @@ for (const l of readLines(path.join(ROOT, "데이터", "공전API", "기준규�
 }
 writeJS("원료.js", "MAT", { cols: ["source", "status", "id", "name", "aliases", "latin", "part", "condition"], rows: mats, specs });
 
+const TSHAPE = new Map(); { const p = path.join(ROOT, "데이터", "원문표모양.tsv"); if (fs.existsSync(p)) for (const l of fs.readFileSync(p, "utf8").split("\n")) { const i = l.indexOf("\t"); if (i > 0) TSHAPE.set(l.slice(0, i), l.slice(i + 1).trimEnd()); } }
+const tblKey = L => { let h = 0x811c9dc5; const s = L.join("\n"); for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193); return (h >>> 0).toString(36) + "_" + s.length.toString(36); };
+const shapeOf = texts => { const o = {}; let run = []; const end = () => { if (run.length) { const k = tblKey(run), v = TSHAPE.get(k); if (v) o[k] = v; run = []; } }; for (const x of texts) { for (const l of x.split("\n")) { const t = l.trim(); if (t.startsWith("|")) run.push(t); else end(); } end(); } return Object.keys(o).length ? `window.TSP=Object.assign(window.TSP||{},${JSON.stringify(o)});\n` : ""; };
+
 const GJ = path.join(ROOT, "데이터", "공전원문");
 const docs = [];
 const add = (group, rel) => {
@@ -71,7 +75,7 @@ add("개정·부칙", "00_개정연혁및부칙.txt");
 add("개정·부칙", "05_재검토기한.txt");
 
 docs.forEach(d => { if (d.t) d.t = d.t.replace(/^\d+_/, ""); });
-writeJS("공전.js", "GJ", docs);
+writeJS("공전.js", "GJ", docs, false, shapeOf(docs.map(d => d.x)));
 
 {
   const dir = path.join(REL, "식품공전", "시행중");
@@ -464,6 +468,6 @@ writeJS("최신.js", "LATEST", LATEST);
       law.push({ k: r.key, s: r.stage, n: r.name, no: r.no, eff: r.eff, f: f.replace(/\.txt$/, ""), x: fs.readFileSync(path.join(dir, f), "utf8").replace(/^﻿/, "") });
     }
   }
-  writeJS("고시.js", "LAW", law);
+  writeJS("고시.js", "LAW", law, false, shapeOf(law.map(d => d.x)));
 }
 console.log("검색데이터 생성 완료:", OUTS.join(" / "));
