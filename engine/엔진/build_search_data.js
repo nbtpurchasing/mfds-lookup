@@ -135,7 +135,7 @@ function readAllMaterials() {
       const j = readJSON(sapP), age = (Date.now() - Date.parse(j.at)) / 86400e3;
       if (age <= 7 && j.rows && j.rows.length) {
         const out = j.rows.map(r => ({ code: r.code, name: r.name, co: r.co, hay: [r.name, r.en, r.sapName].filter(Boolean).join(" ").replace(/\s+/g, " ").trim(), imp: /수입원료/.test(r.grp), end: /단종/.test(r.st), en: r.en || "", sap: r.sapName || "", type: r.type || "", made: r.created || "" }));
-        out.asOf = `SAP ${j.at.slice(0, 10)}`; out.src = "SAP ZNSDR3010";
+        out.asOf = `SAP ${kst(j.at)}`; out.src = "SAP ZNSDR3010";
         return (MAT_CACHE = out);
       }
     } catch (e) { console.log("  SAP 자재 파일 읽기 실패 — 엑셀로 대신:", e.message); }
