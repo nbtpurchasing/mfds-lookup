@@ -4,7 +4,7 @@
 이 기관들의 공식 사이트가 아니에요. 최종 판단 전에 원문을 확인해 주세요.
 
 - 사이트: https://nbtpurchasing.github.io/mfds-lookup/
-- `.github/workflows/daily.yml` : 매일 07:30(한국 시각) 공공 자료를 받아 사이트를 새로 만듦
+- `.github/workflows/daily.yml` : 매일 새벽 4시 무렵(한국 시각, 늦어질 수 있음) 공공 자료를 받아 사이트를 새로 만듦
 - `engine/엔진/` : 공공 API에서 자료를 받고 화면용 자료를 만드는 코드
 - `app/` : 화면 코드
 - `tools/` : 사이트 만들기 · 원본 자료 보관(`data` 가지)
