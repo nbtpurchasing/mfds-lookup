@@ -1040,6 +1040,8 @@ function multiView() { const ta = $("#mlq"), out = $("#mlo"); let gen = 0;
  
 const ADDGEN = "식품 중에 첨가되는 식품첨가물의 양은 물리적, 영양학적 또는 기타 기술적 효과를 달성하는데 필요한 최소량으로 사용하여야 한다.";
 const useHtml = u => /^II\.\s*2\.\s*1\)의 규정에 따라/.test(u) ? `<details class="gen"><summary>${esc(u)}</summary><div><b>II. 2. 일반사용기준 1)</b> ${ADDGEN}<br><span>→ 따로 정한 사용 식품·사용량 제한 없이, 필요한 최소량으로 사용</span></div></details>` : esc(u);
+ 
+const MATX = `<div class="sx"><div class="sxb" id="sx-kind" style="display:none"></div><div class="sxb" id="sx-abroad" style="display:none;margin-top:12px"></div></div>`;
 function vMat(v, q, sub) {
   const m = modOf("mat");
   const mtabs = t => `<div class="tabs"><button data-go="mat" aria-selected="${t === "q"}">조회</button>${OURM.length ? `<button data-go="mat" data-sub="ours" aria-selected="${t === "o"}">${ic("building-warehouse")}우리 자재</button>` : ""}<button data-go="law" data-sub="lists">목록 전체 보기</button></div>`;
@@ -1060,7 +1062,7 @@ function vMat(v, q, sub) {
     const rq = new Set([q, ...qs, ...g3.map(x => x.name), ...L.a1.map(x => x.name), ...L.a2.map(x => x.name), ...L.a3.map(x => x.name), ...add.map(r => addNames(r)[0])].map(x => norm(x)).filter(Boolean));
     const ours = A.ours.map(o => ({ o, ex: rq.has(norm(findRawName(o.name) || "")) })).sort((a, b) => (b.ex - a.ex) || (a.o.end - b.o.end) || a.o.name.localeCompare(b.o.name));
     const total = Object.values(L).reduce((a, b) => a + b.length, 0) + g3.length + ind.length + add.length + ours.length;
-    if (!total && !pe.length) { const names = [...new Set(M.flatMap(r => [r.name, ...String(dash(r.aliases)).split(/[,/]/)]).concat(ITEMS.map(x => x.name), ADD.items.map(x => x.n.split(/\s(?=[A-Za-z])/)[0].replace(/\*+/g, ""))).map(x => String(x).trim()).filter(Boolean))]; out.innerHTML = `<div class="out">${emptyBox(`"${esc(q)}"을(를) 어느 목록에서도 찾지 못했어요`, "영문명·학명·이명으로도 찾아보세요. 끝내 없으면 미등재 — 일반식품은 원칙적으로 사용 불가예요.", suggest(q, names))}</div>`; return; }
+    if (!total && !pe.length) { const names = [...new Set(M.flatMap(r => [r.name, ...String(dash(r.aliases)).split(/[,/]/)]).concat(ITEMS.map(x => x.name), ADD.items.map(x => x.n.split(/\s(?=[A-Za-z])/)[0].replace(/\*+/g, ""))).map(x => String(x).trim()).filter(Boolean))]; out.innerHTML = `<div class="out">${emptyBox(`"${esc(q)}"을(를) 어느 목록에서도 찾지 못했어요`, "영문명·학명·이명으로도 찾아보세요. 끝내 없으면 미등재 — 일반식품은 원칙적으로 사용 불가예요.", suggest(q, names))}${kindOf(q) ? MATX : ""}</div>`; if (kindOf(q)) kindBox(q); return; }
     const chips = [["a1", L.a1, "blue"], ["a2", L.a2, "amber"], ["a3", L.a3, "blue"], ["g3", g3, "green", "건기식 고시형"], ["ind", ind, "amber", "개별인정"], ["g5", L.g5, "red"], ["add", add, "violet", "식품첨가물"], ["fl", L.fl, "violet"], ["pe", pe, "orange", "잔류농약 기준"], ...(OURM.length ? [["our", ours, "teal", "우리 자재"]] : [])].filter(x => x[1].length).map(([id, a, c, nm]) => { const d = LISTDEF.find(x => x.id === id); return `<button class="chip ${a.length ? "on " + c : "off"}" ${a.length ? `data-jump="${id}"` : ""}>${a.length ? ic("check") : ic("minus")}${esc(nm || d.name)} <span class="n">${a.length || ""}</span></button>`; }).join("");
     let h = `<div class="out"><div class="rhead">${synLine(q, qs)}<span style="margin-left:auto"></span>${basketBtn(q)}${favBtn("mat|" + q, q)}</div>${vline(food, add.length ? ["info", "flask", "식품첨가물 품목", addNames(add[0])[0] + " · " + add[0].cat] : ["mute", "minus", "해당 없음", "식품첨가물공전 품목 아님"], hf)}<div class="srcline">근거: 「식품의 기준 및 규격」 ${FOOD_GJ()} · 「건강기능식품의 기준 및 규격」 ${GJNO} · 개별인정·원료 API ${I ? esc(I.apiFetched) : ""} 기준 — 목록 등재 여부이며 최종 판단은 원문 확인</div><div class="chipset">${chips}</div>`;
     const lq = g3.length ? g3[0].name : (L.a1[0] || L.a2[0] || L.a3[0] || {}).name || (add.length ? addNames(add[0])[0] : "") || findRawName(q) || q; 
@@ -1073,6 +1075,7 @@ function vMat(v, q, sub) {
     acts.push(`<button class="abtn" data-go="imp" data-q="${esc(lq)}">${ic("truck-delivery")}수입 실적</button>`);
     acts.push(`<button class="abtn" data-go="law" data-sub="search" data-q="${esc(lq)}">${ic("book")}원문에서 찾기</button>`);
     h += `<div class="actions">${acts.join("")}</div>`;
+    h += MATX;  
     const card = (r, tag) => `<div class="item"><div class="h"><span class="nm">${hl(r.name, q)}</span>${tag}<span class="id">${esc(r.id)}</span></div><dl>${dash(r.latin) ? `<dt>학명</dt><dd>${hl(r.latin, q)}</dd>` : ""}${dash(r.aliases) ? `<dt>이명</dt><dd>${hl(r.aliases, q)}</dd>` : ""}${dash(r.part) ? `<dt>사용부위</dt><dd>${esc(r.part)}</dd>` : ""}${dash(r.condition) ? `<dt>사용조건</dt><dd>${esc(r.condition)}</dd>` : ""}</dl></div>`;
     const grp = (id, title, sub, tag, list, render) => list.length ? `<div class="grp" id="g-${id}"><h3>${title} ${tag} <small>${esc(sub)} · ${list.length}건</small></h3><div class="items">${list.slice(0, 12).map(render).join("")}</div>${list.length > 12 ? `<button class="more" data-go="law" data-sub="lists:${id}" data-q="${esc(q)}">전체 ${list.length}건 목록에서 보기 ${ic("arrow-right")}</button>` : ""}</div>` : "";
     h += `<div class="panel" style="box-shadow:none;background:var(--card);padding:18px 0 0;border:none;display:flex;flex-direction:column;gap:22px">`;
@@ -1090,6 +1093,7 @@ function vMat(v, q, sub) {
     out.innerHTML = h + `</div>`;
     { const ce = $("#mo_end"); if (ce) ce.onchange = () => $$("#g-our tr[data-end=\"1\"]").forEach(t => t.style.display = ce.checked ? "" : "none"); }
     $$("#mout .ourf button").forEach(b => b.onclick = () => { $$("#mout .ourf button").forEach(x => x.setAttribute("aria-pressed", x === b)); const k = b.dataset.of; $$("#ouritems .item").forEach(it => it.style.display = k === "all" || (k === "imp" && it.dataset.imp === "1") || (k === "dom" && it.dataset.imp === "0") || (k === "live" && it.dataset.end === "0") ? "" : "none"); });
+    kindBox(q); abroadBox(q, A);
     $$("#mout [data-jump]").forEach(b => b.onclick = () => { const t = $("#g-" + b.dataset.jump); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); else if (b.dataset.jump === "pe") go("pest", q); else if (b.dataset.jump === "rc") go("prod", q, "recall"); else if (b.dataset.jump === "fa") go("prod", q, "fail"); });
   });
 }
