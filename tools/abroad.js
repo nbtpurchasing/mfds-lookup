@@ -60,7 +60,17 @@ async function eu() {
     const en = val("commonNames").map(one).filter(s => /\(EN\)|^EN\s*:/.test(s)).flatMap(s => s.replace(/\([A-Z]{2}\)|^EN\s*:/g, "").split(/[,;/]/)).map(s => s.trim()).filter(Boolean);
     nf.push([one(val("identifyingName")[0]), val("synonyms").map(one).join("; "), [...new Set(en)], st, one(val("description")[0]).slice(0, 400)]);
   }
-  need(nf.length, 800, "EU 신소재 식품 목록"); return { nf };
+  need(nf.length, 800, "EU 신소재 식품 목록"); return { nf, acts: await euActs() };
+}
+/* EU 신소재 식품 허가 규정(최근 1년): 목록에 반영되기 전이라도 관보에서 바로 읽음. [원료 이름, 규정 번호(CELEX), 규정 날짜, 허가 시작일, new|chg, 신청 회사만 팔 수 있음] */
+async function euActs() {
+  const q = `PREFIX cdm:<http://publications.europa.eu/ontology/cdm#> SELECT DISTINCT ?c ?d ?t WHERE {?w cdm:resource_legal_amends_resource_legal ?b. ?b cdm:resource_legal_id_celex ?bc. FILTER(STR(?bc)="32017R2470") ?w cdm:resource_legal_id_celex ?c. ?w cdm:work_date_document ?d. ?e cdm:expression_belongs_to_work ?w. ?e cdm:expression_uses_language <http://publications.europa.eu/resource/authority/language/ENG>. ?e cdm:expression_title ?t} ORDER BY DESC(?d) LIMIT 60`;
+  const j = JSON.parse(await get("https://publications.europa.eu/webapi/rdf/sparql?format=" + encodeURIComponent("application/sparql-results+json") + "&query=" + encodeURIComponent(q))), lim = new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10), L = [], MO = { january: 1, february: 2, march: 3, april: 4, may: 5, june: 6, july: 7, august: 8, september: 9, october: 10, november: 11, december: 12 };
+  for (const x of j.results.bindings) { const c = x.c.value, d = x.d.value.slice(0, 10), t = x.t.value.replace(/\s+/g, " "); if (!/^3/.test(c) || d < lim) continue;
+    const n = (t.match(/placing on the market of (.+?) as a novel food/) || t.match(/conditions of use of (?:the novel food )?(.+?)(?: and amending|\s*\(Text|$)/) || [])[1]; if (!n) continue; const kind = /authorising the placing/.test(t) ? "new" : "chg"; let at = "", only = 0;
+    const r = await fetch("https://publications.europa.eu/resource/celex/" + c, { headers: { Accept: "application/xhtml+xml, text/html", "Accept-Language": "eng" }, signal: AbortSignal.timeout(40000) }); if (r.ok) { const b = txt(await r.text()).replace(/\s+/g, " "), m = b.match(/Authorised on (\d{1,2}) ([A-Z][a-z]+) (20\d\d)/); if (m) at = `${m[3]}-${String(MO[m[2].toLowerCase()]).padStart(2, "0")}-${m[1].padStart(2, "0")}`; only = /During the period of data protection/.test(b) ? 1 : 0; }
+    L.push([n.replace(/^(?:the |an? )/, "").slice(0, 160), c, d, at, kind, only]); }
+  return { L };
 }
 /* 대만 식품원료 통합조회 자료(정부 공개자료): [쓸 수 있음 1/0, 분류, 중국어 이름, 영문명, 학명, 부위, 조건] */
 async function tw() {
@@ -100,9 +110,10 @@ function build() {
     ["党参", ["Codonopsis pilosula"], ["당삼", "만삼"], N23, G23], ["肉苁蓉", ["Cistanche deserticola"], ["육종용"], N23, G23], ["铁皮石斛", ["Dendrobium officinale"], ["철피석곡"], N23, G23], ["西洋参", ["Panax quinquefolium", "Panax quinquefolius"], ["서양삼"], N23, G23], ["黄芪", ["Astragalus membranaceus"], ["황기"], N23, G23], ["灵芝", ["Ganoderma lucidum"], ["영지", "영지버섯"], N23, G23], ["山茱萸", ["Cornus officinalis"], ["산수유"], N23, G23], ["天麻", ["Gastrodia elata"], ["천마"], N23, G23], ["杜仲叶", ["Eucommia ulmoides"], ["두충잎"], N23 + " · 잎만", G23],
     ["当归", ["Angelica sinensis"], ["중국당귀"], N19, G19], ["山柰", ["Kaempferia galanga"], ["산내"], N19, G19], ["西红花", ["Crocus sativus"], ["사프란"], N19, G19], ["草果", ["Amomum tsao-ko", "Amomum tsaoko"], ["초과"], N19, G19], ["姜黄", ["Curcuma longa"], ["강황"], N19, G19], ["荜茇", ["Piper longum"], ["필발"], N19, G19]]) rows.push(["f", cn, lat, ko, [], n, u]);
   const ns = s => s.replace(/\s/g, ""); for (const m of M.nov) { const r = c.nov.find(x => ns(x[1]).startsWith(ns(m.cn))); if (r) rows.push(["n", m.cn, m.lat, m.ko, m.en, r[0]]); }
-  const as = JSON.parse(fs.readFileSync(path.join(SEED, "asia.json"), "utf8")); // 태국·싱가포르·말레이시아: 정부 PDF에서 한 번 뽑은 것(자동 갱신 아님)
-  const mo = JSON.parse(fs.readFileSync(path.join(SEED, "more.json"), "utf8")), ca = fs.existsSync(path.join(SEED, "ca.json")) ? JSON.parse(fs.readFileSync(path.join(SEED, "ca.json"), "utf8")) : null; // 일본·러시아·인도네시아·베트남 목록과 최대량(정부 문서에서 한 번 뽑은 것), 캐나다 허가 제품의 원료 이름
-  const o = { asia: as, more: mo, ca, uk: k.nov, at: { us: u.at, au: a.at, cn: c.at, eu: e.at, tw: w.at, uk: k.at }, eu: e.nf, tw: w.ing, us: u.sub, gras: u.gras, au: { id: a.id, name: a.name, idx: a.idx }, med: a.med, add: a.add, bad: a.bad, nov: a.nov, cna: c.add, cn: rows };
+  const as = JSON.parse(fs.readFileSync(path.join(SEED, "asia.json"), "utf8")); // 태국·싱가포르·말레이시아: 정부 PDF에서 뽑은 것(relist.js가 매일 다시 뽑음)
+  const mo = JSON.parse(fs.readFileSync(path.join(SEED, "more.json"), "utf8")), ca = fs.existsSync(path.join(SEED, "ca.json")) ? JSON.parse(fs.readFileSync(path.join(SEED, "ca.json"), "utf8")) : null; // 일본·러시아·인도네시아·베트남 목록과 최대량(최대량은 손으로 정리), 캐나다 허가 제품의 원료 이름
+  { const f = path.join(D, "뽑은목록.json"), X = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, "utf8")) : {}; as.ats = {}; mo.ats = {}; for (const k in X) if (X[k].v && X[k].at) { const t = ["th", "thb", "sg", "my"].includes(k) ? as : mo; Object.assign(t, X[k].v); t.ats[k] = X[k].at; } } // 정부 PDF에서 매일 다시 뽑은 목록(relist.js)이 있으면 그것으로
+  const o = { euActs: (e.acts || JSON.parse(fs.readFileSync(path.join(SEED, "eu.json"), "utf8")).acts || { L: [] }).L, asia: as, more: mo, ca, uk: k.nov, at: { us: u.at, au: a.at, cn: c.at, eu: e.at, tw: w.at, uk: k.at }, eu: e.nf, tw: w.ing, us: u.sub, gras: u.gras, au: { id: a.id, name: a.name, idx: a.idx }, med: a.med, add: a.add, bad: a.bad, nov: a.nov, cna: c.add, cn: rows };
   fs.writeFileSync(path.join(arg, "해외.js"), `window.ABR=${JSON.stringify(o)};\n`); console.log(`해외.js: 대만 ${o.tw.length} · EU ${o.eu.length} · 미국 ${o.us.length}+${o.gras.length} · 호주 ${o.med.length}+${o.add.length}+${o.nov.length}, 금지식물 ${o.bad.length} · 중국 ${o.cna.length}+${rows.length} (이름표 없는 중국 원료 ${c.foodmed.length + c.health.length + c.ban.length + c.nov.length - rows.length})`);
 }
 if (mode === "fetch") doFetch(); else if (mode === "build") build(); else { console.error("사용법 확인"); process.exit(1); }
