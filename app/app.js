@@ -422,7 +422,8 @@ let ABP = null; const ABW = s => " " + String(s).toLowerCase().replace(/β/g, "b
 const loadAbroad = () => ABP || (ABP = loadScript(DBU("해외.js")).then(() => { const D = window.ABR; const w = (L, f) => L.map(r => [ABW(f(r)), r]); D.W = { us: w(D.us, r => r[1]), gras: w(D.gras, r => r[1]), med: w(D.med, r => r[1]), add: w(D.add, r => r[0]), bad: w(D.bad, r => r[0] + " | " + r[1]), nov: w(D.nov, r => r[0]), cna: w(D.cna, r => r[1]) }; return D; }).catch(e => { ABP = null; throw e; }));
  
 function abTerms(q, A) {
-  const rows = [...new Set(Object.values(A.L).flat())], use = rows.length > 15 ? rows.slice(0, 15) : rows, lat = new Set(), en = new Set(), ko = new Set([q, A.base || "", ...use.map(r => r.name)].map(norm).filter(Boolean));
+   
+  const rows0 = [...new Set(Object.values(A.L).flat())], kn = new Set([q, A.base || "", stemOf(q)].map(norm).filter(Boolean)), ex = rows0.filter(r => kn.has(norm(r.name)) || String(dash(r.aliases)).split(/[,;/]/).some(x => /[가-힣]/.test(x) && kn.has(norm(x)))), rows = ex.length ? ex : rows0, use = rows.length > 15 ? rows.slice(0, 15) : rows, lat = new Set(), en = new Set(), ko = new Set([q, A.base || "", ...use.map(r => r.name)].map(norm).filter(Boolean));
   const NOTSP = /^(spp?|var|subsp|ssp|sect|and|the|for|from|with|extract|oil|et|ex|cv|hybrid)$/;
   for (const r of use) for (const m of String(dash(r.latin)).matchAll(/\b([A-Z][a-z]{2,})\s+(?:[x×]\s*)?([a-z][a-z-]{2,})/g)) if (!NOTSP.test(m[2])) lat.add(ABW(m[1] + " " + m[2]));
   const add = s => { const w = ABW(s); if (w.trim().length >= 3) en.add(w); };

@@ -70,13 +70,16 @@ jobs:
           $steps = @(
             @("건기식 품목제조신고·회수·업체", "fetch_foodsafety.js", "--only-c003"),
             @("건기식 실시간 맞추기", "../../tools/c003_live.js", ".."),
-            @("수입신고(바뀐 달만)", "fetch_import_month.js", "--max-min", $min, "--used", "3000"),
             @("국가별 수입허용", "check_import_changes.js"),
             @("국내식품 전체 파일", "fetch_domestic_file.js"),
             @("국내식품 원재료 변경분", "fetch_domestic_raw.js", "--daily"),
             @("국내식품 품목제조 변경분", "fetch_domestic_food.js", "--daily")
           )
           if ((Get-Date).ToUniversalTime().AddHours(9).DayOfWeek -eq "Monday") { $steps += ,@("건기식 기준규격·인정현황 등", "fetch_foodsafety.js") }
+          # 정부 서버가 느린 날이 있어 맨 뒤에서, 시간 제한을 두고 받음(새벽 150분, 낮 35분)
+          node ../../tools/import_months.js seed ..
+          if ($min -eq "60") { $steps += ,@("수입신고(바뀐 날만)", "../../tools/import_months.js", "run", "..", "150", "full", "--max-min", $min, "--used", "3000") }
+          else { $steps += ,@("수입신고(바뀐 날만)", "../../tools/import_months.js", "run", "..", "35", "light", "--max-min", $min, "--used", "3000") }
           if ($min -eq "60") { $steps += ,@("미국·호주·중국 원료 기준", "../../tools/abroad.js", "fetch", "..") }
           function Run-Step($s) {
             Write-Host "::group::$($s[0])"
@@ -103,6 +106,8 @@ jobs:
       - name: build data
         working-directory: repo/engine/엔진
         run: |
+          node ../../tools/import_months.js seed ..
+          node ../../tools/import_months.js use ..
           node build_search_data.js
           if ($LASTEXITCODE) { exit 1 }
           node ../../tools/abroad.js build .. ../out/자료/검색데이터
