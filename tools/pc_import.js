@@ -2,6 +2,11 @@
 //   node pc_import.js <law 폴더> <data 폴더> <engine 폴더>
 const fs = require("fs"), path = require("path");
 const [, , law, data, eng] = process.argv, F = "수입허용현황_스냅샷.json";
+{ // 중국 원료 기준(해외기준/cn.json): 더 새것이면 바꿔 넣음
+  const s = path.join(law, "PC", "해외기준_cn.json"), d = path.join(eng, "데이터", "해외기준", "cn.json");
+  if (fs.existsSync(s)) { const v = JSON.parse(fs.readFileSync(s, "utf8")), o = fs.existsSync(d) ? JSON.parse(fs.readFileSync(d, "utf8")) : { at: "" };
+    if (v.at > o.at && v.add.length > 250 && v.foodmed.length > 80) { fs.mkdirSync(path.dirname(d), { recursive: true }); fs.copyFileSync(s, d); console.log("중국 기준: PC에서 받은 " + v.at + " 자료 사용"); } else console.log("중국 기준: 보관된 것 사용"); }
+}
 const src = path.join(law, "PC", F), dst = path.join(eng, "데이터", F), read = p => JSON.parse(fs.readFileSync(p, "utf8"));
 if (!fs.existsSync(src)) { console.log("수입허용: PC 자료 없음, 보관된 것 사용"); process.exit(0); }
 const at = read(path.join(law, "PC", "받은시각.json")).at, tf = path.join(data, "_받은시각.json");

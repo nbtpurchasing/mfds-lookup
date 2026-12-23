@@ -1,5 +1,5 @@
 // 미국·호주·중국 정부가 공개한 허용 목록을 통째로 받아 '해외.js'(원료별 나라 기준)를 만든다
-//   node abroad.js fetch <엔진 폴더> [us|au|cn]   : 받아서 데이터/해외기준/{us,au,cn}.json (나라별로 실패하면 그 나라만 전에 받은 것 유지)
+//   node abroad.js fetch <엔진 폴더> [us,au,cn 중 일부]   : 받아서 데이터/해외기준/{us,au,cn}.json (나라별로 실패하면 그 나라만 전에 받은 것 유지)
 //   node abroad.js build <엔진 폴더> <검색데이터 폴더>
 // 처음에는 tools/abroad_seed 에 넣어 둔 것을 씀
 const fs = require("fs"), path = require("path");
@@ -54,7 +54,7 @@ const F = { us, au, cn };
 const load = k => { for (const p of [path.join(D, k + ".json"), path.join(SEED, k + ".json")]) if (fs.existsSync(p)) return JSON.parse(fs.readFileSync(p, "utf8")); return null; };
 async function doFetch() {
   fs.mkdirSync(D, { recursive: true }); let bad = 0;
-  await Promise.all((arg ? [arg] : ["us", "au", "cn"]).map(async k => {
+  await Promise.all((arg ? arg.split(",") : ["us", "au", "cn"]).map(async k => {
     const old = load(k);
     try { const v = await F[k](old); const n = Object.values(v).filter(Array.isArray).map(a => a.length); const on = old ? Object.values(old).filter(Array.isArray).map(a => a.length) : [];
       if (old && n.some((x, i) => x < (on[i] || 0) * 0.9)) throw new Error(`갑자기 많이 줄어듦 (${on} → ${n})`);
