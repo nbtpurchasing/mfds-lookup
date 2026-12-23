@@ -339,8 +339,8 @@ const KINDS = [
   { re: /식이섬유|dietary\s?fib(er|re)|^fiber$/i, name: "식이섬유", ind: /식이섬유|말토덱스트린|구아검/, gj: /식이섬유$|^구아검|^글루코만난|말토덱스트린|아라비아검|이눌린|폴리덱스트로스|분말한천/, imp: null }
 ];
 const kindOf = q => KINDS.find(k => k.re.test(q));
-function kindBox(q) {
-  const K = kindOf(q), el = $("#sx-kind"); if (!K || !el) return;
+function kindDetail(q, el) {
+  const K = kindOf(q); if (!K || !el) return;
   const M = new Map(), no = x => String(x.no || "").replace(/[^0-9-]/g, "").replace(/^-/, "");
   for (const x of INDIV) if (K.ind.test(x.n)) { const k = no(x), g = M.get(k) || { no: k }; const n = x.n.replace(/\((기능성원료인정)?(New)?제[^)]*호\)/g, "").trim(); if (!g.n || n.length > g.n.length) g.n = n; if (x.co) g.co = x.co; if (x.f && (!g.f || x.src === "I-0050")) g.f = x.f; if (x.d && !g.d) g.d = x.d; M.set(k, g); }
   const f1 = t => { const a = String(t || "").replace(/\r/g, ""), ko = a.split(/\(영문\)/)[0].replace(/\(국문\)/g, "").replace(/\s+/g, " ").trim(); return ko; };
@@ -348,8 +348,7 @@ function kindBox(q) {
   const gj = K.gj ? GJ.filter(x => /개별기준 · 기능성 원료/.test(x.g) && K.gj.test(x.t.replace(/\(.*\)/, ""))) : [];
   const pick = (t, re) => { const m = String(t).match(re); return m ? m[1].replace(/\s+/g, " ").trim() : ""; };
   const T = (h, rows) => `<div class="tw" style="max-height:340px"><table class="t"><thead><tr>${h.map(x => `<th>${x}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>`;
-  el.style.display = ""; el.innerHTML = `<div class="sxt">어떤 ${K.name}${K.name === "콜라겐" ? "을" : "를"} 쓸 수 있나요?</div>`
-    + (gj.length ? `<div class="kdt"><span class="tag green">건기식</span> 고시형 ${gj.length}종 <small>규격만 맞추면 어느 회사 원료든 쓸 수 있어요</small></div>` + T(["원료", "함량 기준", "기능성", "하루 섭취량"], gj.map(x => { const s = x.x; return `<tr><td><a data-go="card" data-q="${esc(x.t.split(/[_(]/)[0])}"><b>${esc(x.t.replace(/_/g, " · "))}</b></a></td><td class="sm">${esc(pick(s, /함량\s*[:：]\s*([\s\S]*?)(?=\n\s*2\)\s*규격)/).slice(0, 220))}</td><td class="sm">${esc(pick(s, /기능성 내용\s*[:：]?\s*([\s\S]*?)(?=\n\s*\(2\)\s*일일)/).slice(0, 260))}</td><td class="sm">${esc(pick(s, /\(2\)\s*일일섭취량\s*[:：]?\s*([\s\S]*?)(?=\n\s*\(3\)\s*섭취)/).slice(0, 320))}</td></tr>`; }).join("")) : "")
+  el.innerHTML = (gj.length ? `<div class="kdt"><span class="tag green">건기식</span> 고시형 ${gj.length}종 <small>규격만 맞추면 어느 회사 원료든 쓸 수 있어요</small></div>` + T(["원료", "함량 기준", "기능성", "하루 섭취량"], gj.map(x => { const s = x.x; return `<tr><td><a data-go="card" data-q="${esc(x.t.split(/[_(]/)[0])}"><b>${esc(x.t.replace(/_/g, " · "))}</b></a></td><td class="sm">${esc(pick(s, /함량\s*[:：]\s*([\s\S]*?)(?=\n\s*2\)\s*규격)/).slice(0, 220))}</td><td class="sm">${esc(pick(s, /기능성 내용\s*[:：]?\s*([\s\S]*?)(?=\n\s*\(2\)\s*일일)/).slice(0, 260))}</td><td class="sm">${esc(pick(s, /\(2\)\s*일일섭취량\s*[:：]?\s*([\s\S]*?)(?=\n\s*\(3\)\s*섭취)/).slice(0, 320))}</td></tr>`; }).join("")) : "")
     + (inds.length ? `<div class="kdt"><span class="tag green">건기식</span> 개별인정 ${inds.length}건 <small>인정받은 회사의 원료만 쓸 수 있어요</small></div>` + T(["원료", "인정받은 곳", "기능성", "하루 섭취량"], inds.map(g => `<tr><td><b>${esc(g.n)}</b><div class="dim" style="font-size:12px">제${esc(g.no)}호</div></td><td class="sm">${esc(g.co || "-")}</td><td class="sm">${esc(f1(g.f) || "공개 자료에 없음")}</td><td class="sm">${esc(String(g.d || "").replace(/\s+/g, " ").trim() || "공개 자료에 없음")}</td></tr>`).join("")) : "")
     + (K.imp ? `<div id="kdimp"><div class="kdt"><span class="tag gray">일반식품</span> 실제 수입된 원료</div><div class="none">불러오는 중…</div></div>` : "") + (K.alt ? '<div id="kdalt"></div>' : "");
   if (K.imp) loadImh(() => { const box = $("#kdimp"); if (!box) return; const G = new Map(), lim = new Date(Date.now() - 3 * 365 * 864e5).toISOString().slice(0, 10).replace(/-/g, "");
@@ -366,15 +365,130 @@ const ABK = [["collagen", "콜라겐 펩타이드 (소·돼지)", /콜라겐|col
   ["guar", "구아검", /^구아검|guar/i], ["phgg", "구아검가수분해물", /구아검|guar/i], ["glucomannan", "글루코만난 (곤약)", /글루코만난|곤약|glucomannan|konjac/i], ["oat", "귀리식이섬유 · 베타글루칸", /귀리|oat\b/i], ["rmd", "난소화성말토덱스트린", /난소화성|저항성\s?덱스트린|말토덱스트린|resistant/i], ["soyfiber", "대두식이섬유", /대두\s?식이섬유|soy\s?fib/i], ["woodear", "목이버섯식이섬유", /목이/i], ["wheat", "밀식이섬유", /^밀\s?식이섬유|wheat\s?fib/i], ["barley", "보리식이섬유 · 베타글루칸", /^보리|barley/i], ["acacia", "아라비아검", /아라비아검|아카시아검|acacia|gum arabic/i], ["corn", "옥수수겨식이섬유", /옥수수겨|corn\s?(bran|fib)/i], ["inulin", "이눌린 · 치커리추출물", /이눌린|치커리|inulin|chicory/i], ["psyllium", "차전자피식이섬유", /차전자|psyllium/i], ["polydextrose", "폴리덱스트로스", /폴리덱스트로스|polydextrose/i], ["fenugreek", "호로파종자식이섬유", /호로파|fenugreek/i]];
 const ABFIB = new Set(["guar", "phgg", "glucomannan", "oat", "rmd", "soyfiber", "woodear", "wheat", "barley", "acacia", "corn", "inulin", "psyllium", "polydextrose", "fenugreek"]);
 const ABS = { ok: ["green", "조건부 가능"], q: ["gray", "확인 안 됨"], no: ["red", "사용 불가"] };
-function abroadBox(q, A) {
-  const el = $("#sx-abroad"); if (!el) return;
-  const all = /식이섬유|dietary\s?fib/i.test(q) && /^(식이섬유|dietary\s?fib(er|re))$/i.test(q.trim()), nm = [q, A.base || ""], K = ABK.filter(([k, , re]) => all ? ABFIB.has(k) : nm.some(n => re.test(n)));
-  if (!K.length) return;
-  const C = Object.keys(ABROAD.c); el.style.display = "";
-  const show = i => { const c = ABROAD.c[C[i]]; el.innerHTML = `<div class="sxt">다른 나라에서도 쓸 수 있나요?</div><div class="cobar">${C.map((x, j) => `<button class="chip" data-ab="${j}" aria-pressed="${i === j}">${esc(x)} <span class="dim">조건부 가능 ${K.filter(k => (ABROAD.c[x].d[k[0]] || [])[0] === "ok").length}/${K.length}</span></button>`).join("")}</div><div style="font-size:12.5px;color:var(--ink-3);margin:4px 0 8px">${esc(c.note)} ${C[i] === "미국" ? "'잠정'은 FDA가 정식 규정을 만들기 전에 표시를 허용한 상태예요." : ""}</div>
-    <div class="tw" style="max-height:420px"><table class="t"><thead><tr><th>원료</th><th>사용</th><th>내용</th><th>사용량 · 규격</th><th>근거</th></tr></thead><tbody>${K.map(([k, n]) => { const r = c.d[k] || ["q", "아직 조사하지 않음", "", "", ""], s = ABS[r[0]]; return `<tr><td><b>${esc(n)}</b></td><td><span class="tag ${s[0]}">${s[1]}</span></td><td class="sm">${esc(r[1])}</td><td class="sm">${esc(r[2] || "-")}</td><td class="sm">${r[4] ? `<a href="${esc(r[4])}" target="_blank" rel="noopener">${esc(r[3] || "공식 자료")}</a>` : esc(r[3] || "-")}</td></tr>`; }).join("")}</tbody></table></div>
-    <div style="font-size:12px;color:var(--ink-3);margin-top:6px">${esc(ABROAD.at)}에 공식 문서를 찾아 정리한 자료예요(자동 갱신 아님). '확인 안 됨'은 금지라는 뜻이 아니라 근거를 못 찾았다는 뜻이에요. 수출·표시 전에는 근거 원문과 현지 담당자에게 꼭 확인해 주세요.</div>`;
-    el.querySelectorAll("[data-ab]").forEach(b => b.onclick = () => show(+b.dataset.ab)); };
+ 
+const abOldK = (q, A) => { const all = /^(식이섬유|dietary\s?fib(er|re))$/i.test(q.trim()), nm = [q, A.base || ""]; return ABK.filter(([k, , re]) => all ? ABFIB.has(k) : nm.some(n => re.test(n))); };
+const abOld = (el, K, c) => { el.innerHTML = `<div class="tw" style="max-height:360px"><table class="t"><thead><tr><th>원료</th><th>사용</th><th>내용</th><th>사용량 · 규격</th><th>근거</th></tr></thead><tbody>${K.map(([k, n]) => { const r = ABROAD.c[c].d[k] || ["q", "아직 조사하지 않음", "", "", ""], s = ABS[r[0]]; return `<tr><td><b>${esc(n)}</b></td><td><span class="tag ${s[0]}">${s[1]}</span></td><td class="sm">${esc(r[1])}</td><td class="sm">${esc(r[2] || "-")}</td><td class="sm">${r[4] ? `<a href="${esc(r[4])}" target="_blank" rel="noopener">${esc(r[3] || "공식 자료")}</a>` : esc(r[3] || "-")}</td></tr>`; }).join("")}</tbody></table></div>`; };
+ 
+ 
+ 
+const KPLANT = /(대두|소이|쌀|완두|옥수수|콘|밀(?!크)|위트|식물성|비건|soy|rice|pea|corn|wheat|vegetable|vegan|plant).{0,16}(펩타이드|펩티드|peptide|콜라겐|collagen)/i, KANIM = /피쉬|피시|생선|어류|비프|우피|포크|돈피|돼지|닭|fish|marine|bovine|beef|pork|porcine|chicken|밀크|milk|whey|유청/i;
+const KBRAND = [["베리솔 (Verisol, GELITA)", /베리솔|verisol/i], ["펩탄 (Peptan, Rousselot)", /펩탄|peptan/i], ["나티콜 (Naticol, Weishardt)", /나티콜|naticol/i], ["솔루겔 (Solugel, PB Leiner)", /솔루겔|solugel/i]];
+function kindBox(q) {
+  const K = kindOf(q), el = $("#sx-kind"); if (!K || !el) return;
+  const col = K.name === "콜라겐", yes = t => `<span class="tag green">${t}</span>`, no = t => `<span class="tag gray">${t}</span>`;
+  const db = re => { if (!RDB) return ""; const n = RDB.rows.filter(r => re.test(r[3] + " " + r[4])).length; return n ? `<div class="dim" style="font-size:12px">원료DB에 ${n}건</div>` : ""; };
+  const T = (h, rows) => `<table class="t"><thead><tr>${h.map(x => `<th>${x}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>`;
+  const more = `<details id="kdmore" style="margin-top:10px"><summary style="cursor:pointer;font-size:13px">인정 현황·함량·수입 기록 자세히 보기</summary><div id="kddet" style="margin-top:8px"></div></details>`;
+  const done = () => { const d = $("#kdmore"); if (d) d.ontoggle = () => { if (d.open && !d.dataset.on) { d.dataset.on = 1; kindDetail(q, $("#kddet")); } }; };
+  el.style.display = "";
+  if (!col) {
+    const gj = GJ.filter(x => /개별기준 · 기능성 원료/.test(x.g) && K.gj.test(x.t.replace(/\(.*\)/, "")));
+    const day = s => { const m = String(s).match(/\(2\)\s*일일섭취량\s*[:：]?\s*([\s\S]*?)(?=\n\s*\(3\)\s*섭취)/); return m ? m[1].replace(/\s+/g, " ").trim() : ""; };
+    const ko = [...new Set(INDIV.filter(x => K.ind.test(x.n)).map(x => x.n.replace(/\([^)]*제[^)]*호\)/g, "").trim()))];
+    el.innerHTML = `<div class="sxt">식이섬유로 쓸 수 있는 원료</div>` + T(["원료", "건기식", "일반식품", "하루 섭취량 (건기식)"], gj.map(x => { const n = x.t.split(/[_(]/)[0].trim(), f = analyzeMat(n).food || []; return `<tr><td><a data-go="card" data-q="${esc(n)}"><b>${esc(x.t.replace(/_/g, " · "))}</b></a>${db(new RegExp(n.replace(/식이섬유$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&") || n))}</td><td>${yes("가능 (고시형)")}</td><td>${f[0] === "ok" || f[0] === "info" ? yes(esc(f[2])) : no(/없음/.test(f[2] || "") ? "목록에 없음 · 확인 필요" : esc(f[2] || "확인 필요"))}</td><td class="sm">${esc(day(x.x).slice(0, 160) || "자세히 보기에서 확인")}</td></tr>`; }).join(""))
+      + (ko.length ? `<div style="font-size:12.5px;margin-top:6px"><b>인정받은 회사만 쓸 수 있는 원료(개별인정):</b> ${ko.map(esc).join(" · ")}</div>` : "") + more;
+    return done();
+  }
+  const IND = new Map(); for (const x of INDIV) if (K.ind.test(x.n)) { const k = String(x.no || x.n).replace(/[^0-9-]/g, "") || x.n; if (!IND.has(k)) IND.set(k, x); }
+  const inds = [...IND.values()];
+  const row = (n, food, hf, names, x) => `<tr><td><b>${n}</b>${x || ""}</td><td>${food}</td><td>${hf}</td><td class="sm">${names}</td></tr>`;
+  const draw = (by, alt, br) => {
+    const cell = L => !L ? '<span class="dim">확인 중…</span>' : L.length ? `${yes("가능")}<div class="dim" style="font-size:12px">최근 3년 수입 ${L.length}종</div>` : no("최근 수입 없음");
+    const nm = L => !L ? "" : L.slice(0, 3).map(g => `${esc(g.r.en || g.r.ko)} <span class="dim">(${esc(g.r.mf)})</span>`).join("<br>") || "-";
+    const O = K.org.map(([t, re], i) => { const I = inds.filter(x => K.org.findIndex(o => o[1].test(x.n)) === i), last = i === K.org.length - 1; const L = by && by[i];
+      if (last) return ""; const label = { "피쉬 (어류)": "피쉬콜라겐", "소": "소 콜라겐", "돼지": "돼지 콜라겐", "닭·연골 (2형)": "2형 콜라겐 (닭·연골)" }[t] || t;
+      return row(esc(label), cell(L), I.length ? `${yes("인정받은 회사만")}<div class="dim" style="font-size:12px">개별인정 ${I.length}건</div>` : no("이름으로는 확인 안 됨"), nm(L), db(re.source ? new RegExp(`(?=.*(?:콜라겐|collagen))(?=.*(?:${re.source}))`, "i") : re)); }).join("");
+    const rest = inds.filter(x => K.org.findIndex(o => o[1].test(x.n)) === K.org.length - 1);
+    el.innerHTML = `<div class="sxt">콜라겐 제품에 쓸 수 있는 원료</div>` + T(["종류", "일반식품", "건기식", "수입된 상품 예"], O
+      + (rest.length ? row("저분자콜라겐펩타이드 등", no("위 종류에서 확인"), `${yes("인정받은 회사만")}<div class="dim" style="font-size:12px">개별인정 ${rest.length}건</div>`, [...new Set(rest.map(x => x.n.replace(/\([^)]*제[^)]*호\)/g, "").trim()))].slice(0, 4).map(esc).join("<br>"), '<div class="dim" style="font-size:12px">이름에 동물 종류가 없는 인정 원료</div>') : "")
+      + row("식물성 펩타이드 (비건용)", cell(alt), no("콜라겐으로 인정된 것 없음"), nm(alt), '<div class="dim" style="font-size:12px">콜라겐은 아니고, 비건 제품에 대신 쓰는 원료</div>' + db(KPLANT)))
+      + `<div style="font-size:12.5px;margin-top:8px"><b>자주 찾는 상품명</b><br>${KBRAND.map(([n, re], i) => `${esc(n)}: ${!br ? "확인 중…" : br[i].length ? `최근 3년 수입 있음 · ${[...new Set(br[i].map(g => K.org.find(o => o[1].test(g.r.ko + " " + g.r.en + " " + g.r.raw))[0]))].map(esc).join(", ")}` : "이 이름으로 수입된 기록 없음 (다른 이름으로 신고됐을 수 있어요)"}${RDB ? (n => n ? ` · 원료DB ${n}건` : "")(RDB.rows.filter(r => re.test(r[3] + " " + r[4])).length) : ""}`).join("<br>")}</div>`
+      + `<div style="font-size:12px;color:var(--ink-3);margin-top:6px">일반식품 '가능'은 최근 3년 동안 식품으로 수입신고된 원료가 있다는 뜻이에요. 같은 종류라도 원료마다 서류 확인이 필요해요.</div>` + more; done(); };
+  draw(null, null, null);
+  loadImh(() => { if (!$("#sx-kind") || $("#sx-kind") !== el) return; const G = new Map(), P = new Map(), lim = new Date(Date.now() - 3 * 365 * 864e5).toISOString().slice(0, 10).replace(/-/g, "");
+    for (const r of IMHR) { if (!r.rw || String(r.dt) < lim || /\(제\d{4}-/.test(r.itm)) continue; const nm = r.ko + " " + r.en, pl = KPLANT.test(nm) && !KANIM.test(nm), M = pl ? P : K.imp.test(nm) && !K.skip.test(nm) ? G : null; if (!M) continue;
+      const k = r.en.toUpperCase().replace(/\s+/g, " ") + "|" + r.mf, g = M.get(k); if (!g) M.set(k, { r, n: 1 }); else { g.n++; if (r.dt > g.r.dt) g.r = r; } }
+    const by = K.org.map(() => []); for (const g of G.values()) by[K.org.findIndex(o => o[1].test(g.r.ko + " " + g.r.en + " " + g.r.raw))].push(g);
+    const s = L => L.sort((a, b) => b.n - a.n); by.forEach(s); const all = [...G.values()], op = $("#kdmore") && $("#kdmore").open; draw(by, s([...P.values()]), KBRAND.map(b => all.filter(g => b[1].test(g.r.ko + " " + g.r.en)))); if (op) $("#kdmore").open = true; });
+}
+ 
+ 
+ 
+const ABEN = { "루테인": "lutein", "지아잔틴": "zeaxanthin", "아스타잔틴": "astaxanthin", "라이코펜": "lycopene", "베타카로틴": "beta-carotene|betacarotene", "커큐민": "curcumin", "콜라겐": "collagen", "젤라틴": "gelatin", "글루코사민": "glucosamine", "콘드로이친": "chondroitin", "히알루론산": "hyaluronic acid|sodium hyaluronate|hyaluronate", "엠에스엠": "dimethyl sulfone|methylsulfonylmethane", "msm": "dimethyl sulfone|methylsulfonylmethane", "코엔자임q10": "ubidecarenone|coenzyme q10|ubiquinone", "코큐텐": "ubidecarenone|coenzyme q10", "비타민a": "vitamin a|retinol|retinyl palmitate|retinyl acetate", "비타민b1": "thiamine", "비타민b2": "riboflavin", "비타민b6": "pyridoxine", "비타민b12": "cyanocobalamin|mecobalamin", "비타민c": "ascorbic acid", "비타민d": "colecalciferol|cholecalciferol|ergocalciferol|vitamin d", "비타민e": "tocopherol|tocopherols|vitamin e", "비타민k": "phytomenadione|phytonadione|menaquinone 7|vitamin k", "나이아신": "nicotinamide|nicotinic acid|niacin", "판토텐산": "calcium pantothenate|pantothenic acid", "엽산": "folic acid", "비오틴": "biotin", "칼슘": "calcium carbonate|calcium citrate", "마그네슘": "magnesium oxide|magnesium citrate", "아연": "zinc oxide|zinc gluconate|zinc sulfate", "철": "ferrous fumarate|ferrous sulfate|iron", "셀레늄": "selenomethionine|sodium selenite", "셀렌": "selenomethionine|sodium selenite", "크롬": "chromium picolinate|chromic chloride", "테아닌": "theanine|l-theanine", "타우린": "taurine", "카페인": "caffeine", "카르니틴": "levocarnitine|carnitine", "크레아틴": "creatine", "글루타치온": "glutathione", "레시틴": "lecithin", "포스파티딜세린": "phosphatidylserine", "이눌린": "inulin", "프락토올리고당": "fructooligosaccharides|oligofructose|fructo-oligosaccharide", "갈락토올리고당": "galacto-oligosaccharide|galactooligosaccharides", "폴리덱스트로스": "polydextrose", "난소화성말토덱스트린": "resistant dextrin|resistant maltodextrin|indigestible dextrin", "구아검": "guar gum", "구아검가수분해물": "partially hydrolyzed guar gum|hydrolyzed guar gum", "글루코만난": "glucomannan|konjac", "아라비아검": "acacia|gum arabic|arabic gum", "알로에": "aloe vera", "스피루리나": "spirulina", "클로렐라": "chlorella", "프로폴리스": "propolis", "로얄젤리": "royal jelly", "스쿠알렌": "squalene", "식물스테롤": "phytosterols|plant sterols", "오메가3": "fish oil|omega-3", "dha": "docosahexaenoic acid|dha", "epa": "eicosapentaenoic acid", "피쉬오일": "fish oil", "어유": "fish oil", "크릴오일": "krill oil", "감마리놀렌산": "gamma-linolenic acid|borage seed oil|evening primrose oil", "공액리놀레산": "conjugated linoleic acid", "멜라토닌": "melatonin", "퀘르세틴": "quercetin", "헤스페리딘": "hesperidin", "레스베라트롤": "resveratrol", "나토키나제": "nattokinase", "유청단백질": "whey protein", "분리대두단백": "soy protein isolate", "대두이소플라본": "soy isoflavones|isoflavones", "자일리톨": "xylitol", "에리스리톨": "erythritol", "알룰로스": "allulose|psicose|d-allulose", "스테비아": "steviol glycosides|stevia", "수크랄로스": "sucralose", "구연산": "citric acid", "이산화규소": "silicon dioxide|silica", "스테아린산마그네슘": "magnesium stearate", "결정셀룰로스": "microcrystalline cellulose|cellulose", "베타글루칸": "beta-glucan", "가바": "gamma-aminobutyric acid|gaba", "세라마이드": "ceramide|ceramides", "엘라스틴": "elastin", "이노시톨": "inositol", "콜린": "choline", "알파리포산": "alpha lipoic acid|lipoic acid|thioctic acid", "epa및dha": "fish oil|omega-3|docosahexaenoic acid", "알콕시글리세롤": "shark liver oil|alkylglycerol|alkylglycerols", "옥타코사놀": "octacosanol|policosanol", "nag": "acetylglucosamine|n-acetylglucosamine|n-acetyl-d-glucosamine", "뮤코다당": "chondroitin|chondroitin sulfate", "라피노스": "raffinose", "분말한천": "agar", "한천": "agar", "엽록소": "chlorophyll|chlorophyllin", "망간": "manganese sulfate|manganese gluconate", "몰리브덴": "sodium molybdate|molybdenum", "유단백가수분해물": "hydrolysed milk protein|hydrolyzed milk protein", "굴": "oyster", "헤마토코쿠스": "astaxanthin", "대두식이섬유": "soy fiber|soybean fiber", "옥수수겨": "corn bran" };
+ 
+const ABLA = { "쏘팔메토": "Serenoa repens", "가르시니아": "Garcinia gummi-gutta|Garcinia cambogia", "바나바": "Lagerstroemia speciosa", "헤마토코쿠스": "Haematococcus pluvialis", "홍경천": "Rhodiola rosea|Rhodiola sachalinensis", "상황버섯": "Phellinus linteus", "콜레우스": "Coleus forskohlii|Coleus barbatus|Plectranthus barbatus", "차전자": "Plantago ovata|Plantago afra|Plantago psyllium", "호로파": "Trigonella foenum-graecum", "목이버섯": "Auricularia auricula", "보리식이섬유": "Hordeum vulgare", "옥수수겨": "Zea mays", "굴": "Crassostrea gigas|Ostrea gigas", "보스웰리아": "Boswellia serrata", "시서스": "Cissus quadrangularis", "마카": "Lepidium meyenii", "크랜베리": "Vaccinium macrocarpon", "피크노제놀": "Pinus pinaster", "프랑스해안송": "Pinus pinaster", "패션플라워": "Passiflora incarnata", "크릴": "Euphausia superba", "엘더베리": "Sambucus nigra", "에키네시아": "Echinacea purpurea|Echinacea angustifolia", "히비스커스": "Hibiscus sabdariffa", "세인트존스워트": "Hypericum perforatum", "아슈와간다": "Withania somnifera", "발레리안": "Valeriana officinalis", "레몬밤": "Melissa officinalis", "블랙코호시": "Cimicifuga racemosa|Actaea racemosa", "모링가": "Moringa oleifera", "아티초크": "Cynara scolymus|Cynara cardunculus", "동충하초": "Cordyceps sinensis|Cordyceps militaris" };
+let ABK1 = null; const abKey = (O, ks, L) => { for (const k of ks) if (O.has(k)) return O.get(k); let b = ""; for (const k of ks) for (const x of O.keys()) if (x.length >= L && k.startsWith(x) && x.length > b.length) b = x; return b ? O.get(b) : ""; };
+let ABP = null; const ABW = s => " " + String(s).toLowerCase().replace(/β/g, "beta").replace(/α/g, "alpha").replace(/γ/g, "gamma").replace(/[^a-z0-9]+/g, " ").trim() + " ";
+const loadAbroad = () => ABP || (ABP = loadScript(DBU("해외.js")).then(() => { const D = window.ABR; const w = (L, f) => L.map(r => [ABW(f(r)), r]); D.W = { us: w(D.us, r => r[1]), gras: w(D.gras, r => r[1]), med: w(D.med, r => r[1]), add: w(D.add, r => r[0]), bad: w(D.bad, r => r[0] + " | " + r[1]), nov: w(D.nov, r => r[0]), cna: w(D.cna, r => r[1]) }; return D; }).catch(e => { ABP = null; throw e; }));
+ 
+function abTerms(q, A) {
+  const rows = [...new Set(Object.values(A.L).flat())], use = rows.length > 15 ? rows.slice(0, 15) : rows, lat = new Set(), en = new Set(), ko = new Set([q, A.base || "", ...use.map(r => r.name)].map(norm).filter(Boolean));
+  const NOTSP = /^(spp?|var|subsp|ssp|sect|and|the|for|from|with|extract|oil|et|ex|cv|hybrid)$/;
+  for (const r of use) for (const m of String(dash(r.latin)).matchAll(/\b([A-Z][a-z]{2,})\s+(?:[x×]\s*)?([a-z][a-z-]{2,})/g)) if (!NOTSP.test(m[2])) lat.add(ABW(m[1] + " " + m[2]));
+  const add = s => { const w = ABW(s); if (w.trim().length >= 3) en.add(w); };
+  if (!ABK1) ABK1 = [ABEN, ABLA].map(o => new Map(Object.entries(o).map(([k, v]) => [norm(k), v])));
+  const ks = [q, A.base || "", stemOf(q)].map(norm).filter(Boolean); { const e = abKey(ABK1[0], ks, 3), l = abKey(ABK1[1], ks, 2); if (e) e.split("|").forEach(add); if (l) l.split("|").forEach(x => lat.add(ABW(x))); }
+  for (const n of [q, A.base || "", stemOf(q)]) { const k = norm(n); for (const e in EN2KO) if (norm(EN2KO[e]) === k) add(e); }
+  if (!/[가-힣]/.test(q)) add(q);
+   
+  for (const r of use) if (!lat.size || ko.size <= 4) for (const t of String(dash(r.aliases)).split(/[,;/]/)) { const s = t.trim(); if (/^[A-Za-z][A-Za-z' -]{3,}$/.test(s)) add(s); }
+  for (const x of A.add.slice(0, 6)) for (const m of String(x.n).matchAll(/[A-Za-z][A-Za-z0-9' -]{3,}/g)) add(m[0]);
+  return { lat: [...lat], en: [...en], ko };
+}
+const ABAU = [[/homoeopathic/i, "동종요법 제품에만"], [/only for use in topical|topical (medicines|use|route)[^.]*only|limited to topical (medicines|routes?)/i, "바르는 제품에만"], [/only (for use )?as (a |an )?(flavour|flavor)|in combination with other permitted ingredients as a flavour/i, "향료로만"], [/in combination with other permitted ingredients as a fragrance/i, "향(착향)으로만"], [/only (for use )?as a colour/i, "부원료일 때는 색소로만"], [/pregnan/i, "임신 관련 조건 있음"], [/children|years of age/i, "어린이·나이 관련 조건 있음"], [/warning statement/i, "경고 문구 표시 필요"]];
+const abAu = c => { const t = ABAU.filter(x => x[0].test(c)).map(x => x[1]); if (/maximum (recommended )?daily dose|concentration|no more than|must not (exceed|contain)/i.test(c)) t.unshift("함량·하루 섭취량 제한 있음"); return t; };
+function abMatch(D, t) {
+  const f = k => { const by = D.W[k].filter(([w]) => t.lat.some(l => w.includes(l))), e = D.W[k].filter(([w]) => t.en.some(l => (w.includes(l) || w.includes(l.trimEnd() + "s ")) && !(l === " oyster " && /mushroom|pleurotus/.test(w)))); return [...new Set([...by, ...e])].sort((a, b) => a[0].length - b[0].length).map(x => x[1]); };
+  const lat1 = s => ABW(s), cn = D.cn.filter(r => r[2].some(l => t.lat.includes(lat1(l))) || r[3].some(k => t.ko.has(norm(k))) || r[4].some(e => t.en.includes(ABW(e))));
+  const bad = D.W.bad.filter(([, r]) => { const s = ABW(r[0]); return t.lat.some(l => l === s || s.startsWith(l) || (/ spp? $/.test(s) && l.startsWith(s.replace(/ spp? $/, " ")))); }).map(x => x[1]);
+  return { us: f("us"), gras: f("gras"), med: f("med"), add: f("add"), nov: f("nov"), cna: f("cna"), bad, cn };
+}
+async function abroadBox(q, A) {
+  const el = $("#sx-abroad"); if (!el) return; el.style.display = ""; el.innerHTML = '<div class="sxt">미국 · 호주 · 중국에서 쓸 수 있나요?</div><div class="none">불러오는 중…</div>';
+  let D; try { D = await loadAbroad(); } catch (_) { el.innerHTML = '<div class="sxt">미국 · 호주 · 중국에서 쓸 수 있나요?</div><div class="none">나라별 자료를 불러오지 못했어요. 새로고침해 주세요.</div>'; return; }
+  if (!el.isConnected) return;
+  const t = abTerms(q, A), m = abMatch(D, t), tag = (c, s) => `<span class="tag ${c}">${s}</span>`, a = (u, s) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(s)}</a>`, CFR = r => a("https://www.ecfr.gov/current/title-21/section-" + r, "21 CFR " + r);
+  const FD = id => "https://hfpappexternal.fda.gov/scripts/fdcc/index.cfm?set=FoodSubstances&id=" + encodeURIComponent(id), GR = n => "https://hfpappexternal.fda.gov/scripts/fdcc/index.cfm?set=GRASNotices&id=" + n, LG = id => `https://www.legislation.gov.au/${id}/latest/text`;
+  const usBad = m.us.filter(r => r[4]), usOk = m.us.filter(r => !r[4]), reg = usOk.filter(r => r[3]), gok = m.gras.filter(r => r[3] === "ok"), gno = m.gras.filter(r => r[3] === "no");
+  const b24 = m.bad.filter(r => r[2] === 24), b23 = m.bad.filter(r => r[2] === 23), act = m.med.filter(r => r[2].includes("A")), cnk = k => m.cn.filter(r => r[0] === k);
+  const R = [], row = (c, use, s, names, spec, src) => R[c].push(`<tr><td>${use}</td><td>${s}</td><td class="sm">${names}</td><td class="sm">${spec || "-"}</td><td class="sm">${src}</td></tr>`); R.push([], [], []);
+  const cap = (L, f, n = 6) => L.slice(0, n).map(f).join("<br>") + (L.length > n ? `<br><span class="dim">외 ${L.length - n}건</span>` : "");
+   
+  if (usBad.length) row(0, "일반식품", tag("red", "금지 목록에 있음"), cap(usBad, r => a(FD(r[0]), r[1])), "", cap(usBad, r => (r[3].split(" ")[0] ? CFR(r[3].split(" ")[0]) : "FDA")));
+  if (reg.length) row(0, "일반식품", tag("green", "규정 있음"), cap(reg, r => a(FD(r[0]), r[1])), cap(reg, r => esc(r[2].toLowerCase().slice(0, 90) || "-")), cap(reg, r => r[3].split(" ").slice(0, 2).map(CFR).join(", ")));
+  if (!reg.length && usOk.length) row(0, "일반식품", tag("amber", "이름만 있음"), cap(usOk, r => a(FD(r[0]), r[1])), "목록에 이름은 있지만 연결된 규정이 없어요", "FDA 식품 물질 목록");
+  if (gok.length) row(0, "일반식품", tag("green", "GRAS 통지 이의 없음"), cap(gok, r => esc(r[1])), "통지한 회사의 원료와 용도·사용량에만 해당", cap(gok, r => a(GR(r[0]), "GRN " + r[0])));
+  if (gno.length) row(0, "일반식품", tag("amber", "GRAS 근거 부족 판정"), cap(gno, r => esc(r[1])), "", cap(gno, r => a(GR(r[0]), "GRN " + r[0])));
+  { const st = m.gras.filter(r => r[3] === "stop" || r[3] === "wait"); if (st.length && !gok.length) row(0, "일반식품", tag("gray", "GRAS 결론 없음"), cap(st, r => esc(r[1])), "검토 중이거나 회사 요청으로 검토를 멈춘 통지예요", cap(st, r => a(GR(r[0]), "GRN " + r[0]))); }
+  if (!R[0].length) row(0, "일반식품", tag("gray", "목록에 없음"), "-", "", a("https://hfpappexternal.fda.gov/scripts/fdcc/index.cfm?set=FoodSubstances", "FDA 식품 물질 목록"));
+  const eph = t.lat.some(l => l.startsWith(" ephedra ")); if (eph) row(0, "보충제(건기식)", tag("red", "금지"), "에페드린류(마황)가 든 보충제", "", CFR("119.1")); else
+  row(0, "보충제(건기식)", tag("gray", "허용 목록 없음"), "나라에서 정한 허용 목록이 없어요", "1994년 10월 15일 전에 팔리지 않은 새 원료는 대개 FDA에 미리 알려야 해요", a("https://www.fda.gov/food/dietary-supplements/new-dietary-ingredient-ndi-notification-process", "FDA 안내"));
+   
+  if (b23.length) row(1, "일반식품", tag("red", "금지 식물"), cap(b23, r => esc(r[0])), "", a(LG(D.au.idx[23]), "식품기준 별표 23"));
+  if (b24.length) row(1, "일반식품", tag("red", "제한 식물"), cap(b24, r => esc(r[0])), "정해진 예외 말고는 쓸 수 없어요", a(LG(D.au.idx[24]), "식품기준 별표 24"));
+  if (m.nov.length) row(1, "일반식품", tag("green", "신소재 식품 허가"), cap(m.nov, r => esc(r[0])), cap(m.nov, r => esc(r[1].slice(0, 200)), 3), a(LG(D.au.idx[25]), "식품기준 별표 25"));
+  if (m.add.length) row(1, "일반식품", tag("green", "첨가물"), cap(m.add, r => esc(r[0] + " (" + r[1] + ")")), "식품 종류마다 사용 기준이 달라요", a(LG(D.au.idx[16]), "식품기준 별표 16"));
+  if (!R[1].length) row(1, "일반식품", tag("gray", "목록에 없음"), "-", "흔히 먹는 식품은 목록에 따로 없을 수 있어요", a(LG(D.au.idx[25]), "식품기준"));
+  if (m.med.length) { const L = act.length ? act : m.med; row(1, "보충제(건기식)", act.length ? tag("green", "주원료로 허용") : m.med.some(r => r[2].includes("E")) ? tag("amber", "부원료로만") : tag("amber", "동종요법만"), cap(L, r => esc(r[1])), L.slice(0, 4).map(r => { const k = abAu(r[3]); return r[3] ? `<details><summary style="cursor:pointer">${esc(r[1])}: ${esc(k.join(", ") || "조건 있음")} <span class="dim">(눌러서 원문)</span></summary><div class="dim" style="font-size:12px;white-space:pre-wrap">${esc(r[3])}${r[3].length >= 700 ? "…" : ""}</div></details>` : `<div>${esc(r[1])}: 따로 정한 조건 없음</div>`; }).join(""), a(LG(D.au.id), "TGA 허용 원료 목록")); }
+  else row(1, "보충제(건기식)", tag("gray", "목록에 없음"), "-", "목록에 없는 원료는 신고형(Listed) 보충제에 바로 쓸 수 없어요", a(LG(D.au.id), "TGA 허용 원료 목록"));
+   
+  const CNU = { f: "https://zwfw.nhc.gov.cn/kzx/zcfg/xspylsp_237/200202/t20020228_1316.html", n: "https://www.nhc.gov.cn/sps/c100088/202305/a7c8df3563e442e0a5c86c43b882be7b/files/1734002782910_52858.pdf" }, nm = r => esc(r[1]) + (r[3].length ? ` <span class="dim">(${esc(r[3][0])})</span>` : "");
+  const F0 = cnk("f"), H0 = cnk("h"), N0 = cnk("n"), B0 = cnk("b");
+  if (F0.length) row(2, "일반식품 · 건기식", tag("green", "가능 (식품 겸 약재)"), cap(F0, nm), F0.map(r => esc(r[5])).filter(Boolean).join("<br>"), [...new Set(F0.map(r => r[6] || CNU.f))].map((u, i) => a(u, F0[i] && F0[i][6] ? "추가 공고 자료" : "2002년 목록")).join("<br>"));
+  if (N0.length) row(2, "일반식품", tag("green", "신식품원료"), cap(N0, nm), "공고마다 하루 섭취량·대상 제한이 있어요: " + esc([...new Set(N0.map(r => r[5]))].join(", ")), a(CNU.n, "2023년 목록"));
+  if (H0.length) row(2, "건기식", tag("green", "건기식에 가능"), cap(H0, nm), F0.length || N0.length ? "" : "일반식품에는 원칙적으로 못 써요", a(CNU.f, "2002년 목록"));
+  if (B0.length) row(2, "건기식", tag("red", "금지"), cap(B0, nm), "", a(CNU.f, "2002년 목록"));
+  if (m.cna.length) row(2, "식품첨가물", tag("green", "첨가물"), cap(m.cna, r => a(`https://gb2760.cfsa.net.cn/addtives/faid/${r[4]}.html`, r[0] + " " + r[1])), "식품 종류별 최대 사용량은 이름을 눌러 확인", "GB 2760");
+  if (!R[2].length) row(2, "일반식품 · 건기식", tag("gray", "목록에 없음"), "-", "흔히 먹는 식품은 목록에 따로 없을 수 있어요", a(CNU.f, "2002년 목록"));
+  const S = [usBad.length || eph ? ["red", "금지 있음"] : reg.length || gok.length ? ["green", "근거 있음"] : usOk.length || gno.length ? ["amber", "확인 필요"] : ["gray", "목록에 없음"],
+    b23.length || b24.length ? ["red", "식품 금지·제한"] : act.length || m.nov.length || m.add.length ? ["green", "근거 있음"] : m.med.length ? ["amber", "일부만"] : ["gray", "목록에 없음"],
+    B0.length ? ["red", "건기식 금지"] : F0.length || m.cna.length || N0.some(r => !/[油叶花籽]/.test(r[1])) ? ["green", "근거 있음"] : N0.length ? ["amber", "일부 부위만"] : H0.length ? ["amber", "건기식만"] : ["gray", "목록에 없음"]];
+  const C = ["미국", "호주", "중국"], at = [D.at.us, D.at.au, D.at.cn], old = abOldK(q, A);
+  const show = i => { el.innerHTML = `<div class="sxt">미국 · 호주 · 중국에서 쓸 수 있나요?</div><div class="cobar">${C.map((x, j) => `<button class="chip" data-ab="${j}" aria-pressed="${i === j}">${x} <span class="tag ${S[j][0]}">${S[j][1]}</span></button>`).join("")}</div>
+    <div class="tw" style="max-height:460px"><table class="t"><thead><tr><th>용도</th><th>사용</th><th>목록에 있는 이름</th><th>조건 · 규격</th><th>근거</th></tr></thead><tbody>${R[i].join("")}</tbody></table></div>
+    ${old.length ? '<details id="abold" style="margin-top:8px"><summary style="cursor:pointer;font-size:13px">사용량 · 규격 더 보기 (12월 22일에 따로 정리)</summary><div></div></details>' : ""}
+    <div style="font-size:12px;color:var(--ink-3);margin-top:6px">${C[i]} 정부 목록을 ${esc(at[i])}에 받은 자료예요. ${i === 2 ? "신식품원료는 2023년 목록까지, 식품 겸 약재 추가분은 직접 넣은 자료라 그 뒤 공고는 빠져 있을 수 있어요. 비타민·미네랄 강화 기준(GB 14880)은 들어 있지 않아요. " : i === 1 ? "일반식품의 비타민·미네랄 첨가 기준(별표 17)은 들어 있지 않아요. " : ""}학명과 영문 이름으로 이었어요. 사용 부위나 추출 방법이 다르면 안 될 수 있어요. '목록에 없음'은 금지라는 뜻이 아니에요. 수출 전에는 근거 원문을 확인해 주세요.</div>`;
+    el.querySelectorAll("[data-ab]").forEach(b => b.onclick = () => show(+b.dataset.ab)); const o = $("#abold"); if (o) o.ontoggle = () => { if (o.open) abOld(o.querySelector("div"), old, C[i]); }; };
   show(0);
 }
  

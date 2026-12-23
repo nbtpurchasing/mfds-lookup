@@ -6,7 +6,7 @@ const STATE = path.join(DIR, "_상태.json");
 const rawKey = JSON.parse(fs.readFileSync(path.join(__dirname, "api_keys.json"), "utf8")).data_go_kr;
 const KEY = /%/.test(rawKey) ? rawKey : encodeURIComponent(rawKey);
 const URL0 = `http://apis.data.go.kr/1471000/IprtFoodPrdtKoreanLabelingText/getIprtFoodPrdtKoreanLabelingText?serviceKey=${KEY}&type=json`;
-const PER = 500,   PAR = 8, DAY_LIMIT = 9000, ROT_CALLS = 1500, RECENT_MONTHS = 13;
+const PER = 500,   PAR = 8, DAY_LIMIT = 9000, ROT_CALLS = +(process.env.IMP_ROT || 1500), RECENT_MONTHS = 13;
 const argv = k => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : null; };
 const DEADLINE = Date.now() + (+(argv("--max-min") || 60)) * 60 * 1000;
 fs.mkdirSync(DIR, { recursive: true });
