@@ -81,7 +81,10 @@ jobs:
           if (-not $light) { $steps += ,@("수입신고(바뀐 날만)", "../../tools/import_months.js", "run", "..", "150", "--max-min", "60", "--used", "3000") }
           else { $steps += ,@("수입신고(최근 7일)", "../../tools/import_months.js", "recent", "..", "30", "7") }
           # 중국 사이트는 GitHub에서 안 열려서 PC가 받아 law 가지로 넘긴 것을 씀(prepare의 pc_import.js)
-          if (-not $light) { $steps += ,@("미국·호주·EU·대만 원료 기준", "../../tools/abroad.js", "fetch", "..", "us,au,eu,tw") }
+          if (-not $light) { $steps += ,@("미국·호주·EU·대만·영국 원료 기준", "../../tools/abroad.js", "fetch", "..", "us,au,eu,tw,uk") }
+          # 나라별 법규 원문이 바뀌었는지, 화면에 적은 인용문이 원문에 그대로 있는지 매일 확인
+          $env:PATH += ";C:\Program Files\Git\mingw64\bin"
+          if (-not $light) { $steps += ,@("나라별 법규 원문 확인", "../../tools/law_watch.js", "check", "../데이터/해외기준/법규_gh.json") }
           function Run-Step($s) {
             Write-Host "::group::$($s[0])"
             $script:tail = @()
@@ -112,6 +115,8 @@ jobs:
           node build_search_data.js
           if ($LASTEXITCODE) { exit 1 }
           node ../../tools/abroad.js build .. ../out/자료/검색데이터
+          if ($LASTEXITCODE) { exit 1 }
+          node ../../tools/law_watch.js build ../out/자료/검색데이터 ../데이터/해외기준/법규_gh.json ../데이터/해외기준/법규_pc.json
       - name: make site
         run: node repo/tools/make_site.js --app=repo/app "--data=repo/engine/out/자료/검색데이터" --out=_site
       - name: save raw data

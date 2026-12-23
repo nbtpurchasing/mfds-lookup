@@ -68,11 +68,19 @@ async function tw() {
   for (const r of j) { const g = o(r["大分類"]), ok = g.startsWith("可供食品使用") ? 1 : g.startsWith("未確認安全性") ? 0 : null; if (ok === null || !(r["中文名稱"] || r["英文學名"])) continue; ing.push([ok, o(r["次分類"]), o(r["中文名稱"]), o(r["英文名稱"]), o(r["英文學名"]), o(r["部位"]), ok ? o(r["備註"]).slice(0, 500) : ""]); }
   need(ing.filter(r => r[0]).length, 900, "대만 사용 가능 원료"); need(ing.filter(r => !r[0]).length, 400, "대만 사용 불가 원료"); return { ing };
 }
-const F = { us, au, cn, eu, tw };
+/* 영국 신소재 식품 허가 목록(식품기준청 공개자료 CSV): [이름, 용도·최대량 묶음, 신청 회사만 쓰는 기간이면 1, 허가 지역] */
+function csv(s) { const R = []; let r = [], c = "", q = false; for (let i = 0; i < s.length; i++) { const h = s[i]; if (q) { if (h === '"') { if (s[i + 1] === '"') { c += h; i++; } else q = false; } else c += h; } else if (h === '"') q = true; else if (h === ",") { r.push(c); c = ""; } else if (h === "\n") { r.push(c.replace(/\r$/, "")); R.push(r); r = []; c = ""; } else c += h; } if (c || r.length) { r.push(c); R.push(r); } return R; }
+async function uk() {
+  const R = csv((await get("https://data.food.gov.uk/regulated-products/id/novel-foods/authorisation.csv")).replace(/^\uFEFF/, "")), H = R.shift(), i = k => { const n = H.indexOf(k); if (n < 0) throw new Error("영국 자료 칸이 바뀜 " + k); return n; }, M = new Map(), o = s => String(s || "").replace(/\s+/g, " ").trim();
+  const [C, N, ST, AP, CU, MX, DP] = ["UniqueCode", "AuthorisedNovelFood", "Status", "AppliesIn", "ConditionsOfUseCategory", "ConditionsOfUseMaximumLevel", "DataProtection"].map(i);
+  for (const r of R) { if (r.length < 10 || !/^Authorised$/i.test(o(r[ST]))) continue; const m = M.get(r[C]) || { n: o(r[N]).slice(0, 200), u: new Set(), a: new Set(), p: 0 }; if (o(r[CU])) m.u.add(o(r[CU]).slice(0, 160) + (o(r[MX]) ? ": " + o(r[MX]).slice(0, 120) : "")); m.a.add(o(r[AP])); if (o(r[DP])) m.p = 1; M.set(r[C], m); }
+  const nov = [...M].map(([c, m]) => [m.n, [...m.u].slice(0, 12), m.p, [...m.a].sort().join("·"), c]); need(nov.length, 120, "영국 신소재 식품"); return { nov };
+}
+const F = { us, au, cn, eu, tw, uk };
 const load = k => { for (const p of [path.join(D, k + ".json"), path.join(SEED, k + ".json")]) if (fs.existsSync(p)) return JSON.parse(fs.readFileSync(p, "utf8")); return null; };
 async function doFetch() {
   fs.mkdirSync(D, { recursive: true }); let bad = 0;
-  await Promise.all((arg ? arg.split(",") : ["us", "au", "cn", "eu", "tw"]).map(async k => {
+  await Promise.all((arg ? arg.split(",") : ["us", "au", "cn", "eu", "tw", "uk"]).map(async k => {
     const old = load(k);
     try { const v = await F[k](old); const n = Object.values(v).filter(Array.isArray).map(a => a.length); const on = old ? Object.values(old).filter(Array.isArray).map(a => a.length) : [];
       if (old && n.some((x, i) => x < (on[i] || 0) * 0.9)) throw new Error(`갑자기 많이 줄어듦 (${on} → ${n})`);
@@ -82,7 +90,7 @@ async function doFetch() {
   process.exitCode = bad ? 1 : 0;
 }
 function build() {
-  const u = load("us"), a = load("au"), c = load("cn"), e = load("eu"), w = load("tw"); if (!u || !a || !c || !e || !w) throw new Error("해외기준 자료 없음");
+  const u = load("us"), a = load("au"), c = load("cn"), e = load("eu"), w = load("tw"), k = load("uk"); if (!u || !a || !c || !e || !w || !k) throw new Error("해외기준 자료 없음");
   const M = require("./abroad_cn_map.js"), hit = (L, m) => L.find(x => x.replace(/[（(].*$/, "").replace(/\s/g, "") === m.cn.replace(/[（(].*$/, "")), rows = [];
   for (const [k, L] of [["f", c.foodmed], ["h", c.health], ["b", c.ban]]) { const mp = M[{ f: "foodmed", h: "health", b: "ban" }[k]]; for (const m of mp) if (hit(L, m)) rows.push([k, hit(L, m), m.lat, m.ko, m.en, ""]); }
   // 2002년 뒤에 더해진 식품 겸 약재(자동 아님): 2024년 4종은 정부 해설 원문, 2023년 9종·2019년 6종은 언론 보도로 확인
@@ -93,7 +101,8 @@ function build() {
     ["当归", ["Angelica sinensis"], ["중국당귀"], N19, G19], ["山柰", ["Kaempferia galanga"], ["산내"], N19, G19], ["西红花", ["Crocus sativus"], ["사프란"], N19, G19], ["草果", ["Amomum tsao-ko", "Amomum tsaoko"], ["초과"], N19, G19], ["姜黄", ["Curcuma longa"], ["강황"], N19, G19], ["荜茇", ["Piper longum"], ["필발"], N19, G19]]) rows.push(["f", cn, lat, ko, [], n, u]);
   const ns = s => s.replace(/\s/g, ""); for (const m of M.nov) { const r = c.nov.find(x => ns(x[1]).startsWith(ns(m.cn))); if (r) rows.push(["n", m.cn, m.lat, m.ko, m.en, r[0]]); }
   const as = JSON.parse(fs.readFileSync(path.join(SEED, "asia.json"), "utf8")); // 태국·싱가포르·말레이시아: 정부 PDF에서 한 번 뽑은 것(자동 갱신 아님)
-  const o = { asia: as, at: { us: u.at, au: a.at, cn: c.at, eu: e.at, tw: w.at }, eu: e.nf, tw: w.ing, us: u.sub, gras: u.gras, au: { id: a.id, name: a.name, idx: a.idx }, med: a.med, add: a.add, bad: a.bad, nov: a.nov, cna: c.add, cn: rows };
+  const mo = JSON.parse(fs.readFileSync(path.join(SEED, "more.json"), "utf8")), ca = fs.existsSync(path.join(SEED, "ca.json")) ? JSON.parse(fs.readFileSync(path.join(SEED, "ca.json"), "utf8")) : null; // 일본·러시아·인도네시아·베트남 목록과 최대량(정부 문서에서 한 번 뽑은 것), 캐나다 허가 제품의 원료 이름
+  const o = { asia: as, more: mo, ca, uk: k.nov, at: { us: u.at, au: a.at, cn: c.at, eu: e.at, tw: w.at, uk: k.at }, eu: e.nf, tw: w.ing, us: u.sub, gras: u.gras, au: { id: a.id, name: a.name, idx: a.idx }, med: a.med, add: a.add, bad: a.bad, nov: a.nov, cna: c.add, cn: rows };
   fs.writeFileSync(path.join(arg, "해외.js"), `window.ABR=${JSON.stringify(o)};\n`); console.log(`해외.js: 대만 ${o.tw.length} · EU ${o.eu.length} · 미국 ${o.us.length}+${o.gras.length} · 호주 ${o.med.length}+${o.add.length}+${o.nov.length}, 금지식물 ${o.bad.length} · 중국 ${o.cna.length}+${rows.length} (이름표 없는 중국 원료 ${c.foodmed.length + c.health.length + c.ban.length + c.nov.length - rows.length})`);
 }
 if (mode === "fetch") doFetch(); else if (mode === "build") build(); else { console.error("사용법 확인"); process.exit(1); }
