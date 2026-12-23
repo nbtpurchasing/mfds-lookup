@@ -245,7 +245,7 @@ document.addEventListener("click", e => {
   const cv = e.target.closest("[data-csv]"); if (cv) { e.preventDefault(); if (CSV[cv.dataset.csv]) saveCSV(CSV[cv.dataset.csv]); return; }
   const fv = e.target.closest("[data-fav]"); if (fv) { e.preventDefault(); toggleFav(fv.dataset.fav, fv.dataset.label || ""); fv.classList.toggle("on", isFav(fv.dataset.fav)); fv.innerHTML = favLabel(fv.dataset.fav); return; }
   const cm = e.target.closest("[data-cmp]"); if (cm) { e.preventDefault(); toggleCmp(cm.dataset.cmp); $$(`[data-cmp="${CSS.escape(cm.dataset.cmp)}"]`).forEach(b => { b.classList.toggle("on", inCmp(b.dataset.cmp)); b.innerHTML = cmpLabel(b.dataset.cmp, b.dataset.small); }); const n = $("#cmpN"); if (n) n.textContent = getCmp().length; return; }
-  const g = e.target.closest("[data-go]"); if (g) { e.preventDefault(); if (popWant(g)) return matPop(g.dataset.q); if (popDlg && popDlg.open) popDlg.close(); go(g.dataset.go, g.dataset.q || "", g.dataset.sub || ""); return; }
+  const g = e.target.closest("[data-go]"); if (g) { e.preventDefault(); if (popWant(g)) return matPop(g.dataset.q); if ("lk" in g.dataset) return lkGo(g); if (popDlg && popDlg.open) popDlg.close(); go(g.dataset.go, g.dataset.q || "", g.dataset.sub || ""); return; }
   const s = e.target.closest("[data-sugg]"); if (s) { const inp = $("#view .sbox input"); if (inp) { inp.value = s.dataset.sugg; inp.dispatchEvent(new Event("input")); } }
 });
 document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches && e.target.matches('.ccard[role="button"]')) e.target.click(); });
@@ -740,6 +740,40 @@ function vNat(v, q) {
 }
  
  
+function lkNames(q0) {
+  const o = /^\d{8}$/.test(q0) && OURM.length ? OURM.find(x => String(x.code) === q0) : null, q = o ? findRawName(o.name) || (codeName(q0) || {}).nm || q0 : q0;
+  const bare = s => String(s || "").replace(/[(（][^)）]*[)）]/g, "").split("/")[0].replace(/\s+/g, " ").trim(), cut = s => stemOf(bare(s)), kr = s => /[가-힣]/.test(s), b = bare(q) || q;
+  const n = norm(b), st = norm(cut(b)), en = !kr(b), G = SYN.filter(g => g.some(t => t === n || t === st)), same = new Set([n, st, ...G.flat()]);
+  const enKo = en ? { "ginkgo": "은행잎", "ginkgo biloba": "은행잎" }[String(cut(b)).toLowerCase()] || EN2KO[b.toLowerCase()] || EN2KO[String(cut(b)).toLowerCase()] || "" : ""; if (enKo) { same.add(norm(enKo)); SYN.filter(g => g.includes(norm(enKo))).flat().forEach(t => same.add(t)); }
+  const A = analyzeMat(q), L = [...A.L.a1, ...A.L.a2, ...A.L.a3].filter(r => [r.name, r.aliases, r.latin].map(dash).join("|").split(/[|,;/()（）]/).map(norm).some(t => t && (same.has(t) || (en && /^[a-z]+ [a-z]+$/i.test(b) && t.startsWith(n))))).map(r => bare(r.name)).filter(x => !/나무$/.test(x));
+  const g3 = A.g3.filter(x => matchW([...same].filter(t => t.length > 1), x.name)).map(x => x.name), syn = [...same].filter(t => t !== n && t !== st && kr(t)).map(t => DISP.get(t) || t).filter(t => !/인정/.test(t) && t.length > 2);
+  const own = [b, b.replace(/\s+/g, ""), cut(b)], ko = [enKo, ...syn, ...g3.flatMap(x => [bare(x), cut(x)]), ...(en && !enKo && !syn.length ? [...L, ...L.map(cut)] : [])], C = en ? [...ko, ...own] : [...own, ...ko];
+  const R = [...new Set(C.map(x => String(x || "").trim()).filter(x => x && (x.length > 1 || x === b)))]; R.ko = en ? R.filter(kr).length : 0; return R;
+}
+let lkTok = 0;
+async function lkPick(m, q) {
+  const C = lkNames(q), F = s => String(s || "").replace(/\s+/g, "").toLowerCase(), K = C.map(x => m === "imp" ? x.toLowerCase() : F(x)), first = lists => { const hit = K.map(() => 0); for (const L of lists) for (const x of L || []) { const t = m === "imp" ? String(x[2]).toLowerCase() + "|" + String(x[3] || "").toLowerCase() : F(Array.isArray(x) ? x[0] : x.n); for (let i = 0; i < K.length; i++) if ((C.ko || !hit[i]) && t.includes(K[i])) { hit[i]++; if (!i && !C.ko) return 0; } } const k = hit.slice(0, C.ko), mx = Math.max(0, ...k); return mx ? k.indexOf(mx) : hit.findIndex(n => n > 0); };
+  let i = -1, span = "";
+  if (m === "imp") {
+    await loadImIdx(); if (!window.IMIDX) return { q: C[0] }; const d = new Date(); d.setMonth(d.getMonth() - 3); const day = +d.toISOString().slice(0, 10).replace(/-/g, ""), ms = IMIDX.months.map(x => x[0]).filter(x => x >= String(day).slice(0, 6));
+    await Promise.all(ms.filter(x => !IMMC[x]).map(x => loadImMonth(x))); i = first(ms.map(x => (IMMC[x] || []).filter(r => r[0] >= day)));
+    if (i < 0) { await new Promise(r => loadImh(r)); i = first([IMHR.map(r => [0, 0, r.ko, r.en])]); span = i < 0 ? "" : "3"; if (i < 0) span = "all"; }
+  } else {
+    const P = new Promise(r => loadProd(r)); await loadDomYears([]); const Y = DOMIDX ? DOMIDX.years.map(x => x[0]).sort((a, b) => b - a) : []; await Promise.all([P, loadDomYears(Y.slice(0, 2))]);
+    if (m === "prod") { const d = new Date(); d.setFullYear(d.getFullYear() - 1); const day = d.toISOString().slice(0, 10).replace(/-/g, ""), D = x => String(x.dt).replace(/\D/g, "") >= day; i = first([...Y.slice(0, 2).map(y => (DOMY[y] || []).filter(D)), (PRODR || []).filter(D)]); if (i < 0) span = "all"; }
+    if (i < 0) i = first([...Y.slice(0, 2).map(y => DOMY[y]), PRODR]);
+    if (i < 0) { await loadDomYears(Y); i = first([...Y.map(y => DOMY[y]), PRODR]); }
+  }
+  return { q: C[Math.max(0, i)], span };
+}
+async function lkGo(g) {
+  const m = g.dataset.go, q = (g.dataset.q || "").trim(), my = ++lkTok, h = location.hash, t0 = g.innerHTML; g.innerHTML = "찾는 중…";
+  let r; try { r = await lkPick(m, q); } catch (e) { r = { q }; }
+  if (g.isConnected) g.innerHTML = t0; if (my !== lkTok || location.hash !== h || !g.isConnected) return;
+  if (popDlg && popDlg.open) popDlg.close(); go(m, r.q);
+  const s = r.span && $(m === "imp" ? "#ispan" : m === "prod" ? "#prspan" : "#none"); if (s) { s.value = r.span; s.dispatchEvent(new Event("change", { bubbles: true })); }
+}
+ 
 let popDlg = null, popQ = [];
  
 const popName = q => { q = String(q || "").trim(); if (!/[(（/®™]/.test(q)) return q; const it = ITEMS.find(x => x.name === q), k = indKey(q), iv = INDIV.filter(x => indKey(x.n) === k); if (!it && !iv.length) return q;
@@ -778,12 +812,12 @@ async function vCard(v, q, pop) {
     <div class="sxg">
       <div class="sxb"><div class="sxt">기준 · 규격<a data-go="${A.g3.length ? "spec" : "mat"}" data-q="${esc(A.base || q)}">자세히</a></div>${A.g3.length ? `<div class="sxl"><span>${esc(A.g3[0].code)} 기능성분(지표성분)</span></div><div style="font-size:13.5px">${esc(String(A.g3[0].content || "").slice(0, 120))}</div>` : ""}${peDet(A)}<div class="sxl"><span>중금속 (건기식 공통)</span><span>납 1.0 · 카드뮴 0.3 mg/kg</span></div>${A.g3.some(x => x.delay) ? `<div class="sxl"><span class="tag amber">개정 예정</span><span>${esc(A.g3.find(x => x.delay).delay.when)}</span></div>` : ""}</div>
       <div class="sxb" id="sx-ours"></div>
-      <div class="sxb" id="sx-dom"><div class="sxt">국내 제조업체<a data-go="dom" data-q="${esc(q)}">전체 보기</a></div><div class="none">불러오는 중…</div></div>
-      <div class="sxb" id="sx-imp"><div class="sxt">수입 실적 (해외 제조사 → 수입사)<a data-go="imp" data-q="${esc(q)}">전체 보기</a></div><div class="none">불러오는 중…</div></div>
+      <div class="sxb" id="sx-dom"><div class="sxt">국내 제조업체<a data-go="dom" data-lk data-q="${esc(q)}">전체 보기</a></div><div class="none">불러오는 중…</div></div>
+      <div class="sxb" id="sx-imp"><div class="sxt">수입 실적 (해외 제조사 → 수입사)<a data-go="imp" data-lk data-q="${esc(q)}">전체 보기</a></div><div class="none">불러오는 중…</div></div>
       <div class="sxb" id="sx-alt" style="display:none;grid-column:1/-1"></div>
       <div class="sxb" id="sx-impchk"></div>
       <div class="sxb" id="sx-safe"></div>
-      <div class="sxb" id="sx-prod"><div class="sxt">이 원료 쓴 건기식 제품<a data-go="prod" data-q="${esc(q)}">전체 보기</a></div><div class="none">불러오는 중…</div></div>
+      <div class="sxb" id="sx-prod"><div class="sxt">이 원료 쓴 건기식 제품<a data-go="prod" data-lk data-q="${esc(q)}">전체 보기</a></div><div class="none">불러오는 중…</div></div>
     </div>
     <div class="acts"><button class="p" id="sxspec">${ic("list-check")}공급사 스펙 확인 항목 (엑셀)</button><button data-go="mat" data-q="${esc(q)}">${ic("list-search")}등재 목록 자세히</button></div>
   </div></div>`;
@@ -837,18 +871,18 @@ async function vCard(v, q, pop) {
   loadForec().then(() => loadImh(() => { if (!IMHN) IMHN = IMHR.map(r => ({ a: norm(`${r.itm}|${r.ko}|${r.en}|${r.raw}`), b: norm(`${r.mc}|${r.xc}|${r.mf}|${r.im}`) }));
     const G = new Map(); for (let i = 0; i < IMHR.length; i++) if (IMHR[i].rw && hitAny(IMHN[i].a, T)) { const r = IMHR[i], k = r.mf + "|" + r.im, g = G.get(k); if (!g || r.dt > g.dt) G.set(k, r); }
     const gs = [...G.values()].sort((a, b) => String(b.dt).localeCompare(String(a.dt))); ALT.imp = gs; renderAlt(ALT, $("#sx-alt"));
-    if ($("#sx-imp")) $("#sx-imp").innerHTML = `<div class="sxt">수입 실적 (해외 제조사 → 수입사)<a data-go="imp" data-q="${esc(q)}">전체 보기</a></div>` + (gs.length ? gs.slice(0, 4).map(r => `<div class="sxl"><span><b>${esc(r.mf)}</b>${foreTag(r.mf)} (${esc(r.mc)}) → ${esc(r.im)}</span><span>${fmtDate(r.dt)}</span></div>`).join("") : `<div class="none">최근 수입 실적 없음</div>`); }));
+    if ($("#sx-imp")) $("#sx-imp").innerHTML = `<div class="sxt">수입 실적 (해외 제조사 → 수입사)<a data-go="imp" data-lk data-q="${esc(q)}">전체 보기</a></div>` + (gs.length ? gs.slice(0, 4).map(r => `<div class="sxl"><span><b>${esc(r.mf)}</b>${foreTag(r.mf)} (${esc(r.mc)}) → ${esc(r.im)}</span><span>${fmtDate(r.dt)}</span></div>`).join("") : `<div class="none">최근 수입 실적 없음</div>`); }));
   
   loadProd(() => { if (!PRODN) PRODN = PRODR.map(r => ({ raw: norm(r.raw), n: norm(r.n), co: norm(r.co) }));
     const idx = []; for (let i = 0; i < PRODR.length; i++) if (hitAny(PRODN[i].raw, T)) idx.push(i);
-    if ($("#sx-prod")) $("#sx-prod").innerHTML = `<div class="sxt">이 원료 쓴 건기식 제품<a data-go="prod" data-q="${esc(q)}">전체 보기</a></div>` + (idx.length ? `<div class="sxl"><span>신고 제품</span><span>업체 ${new Set(idx.map(i => PRODR[i].co)).size}곳</span></div>` + idx.slice(0, 2).map(i => `<div class="sxl"><span>${esc(PRODR[i].n)}</span><span>${esc(PRODR[i].co)}${coLine(PRODR[i].co)}</span></div>`).join("") : `<div class="none">신고 제품 없음</div>`); });
+    if ($("#sx-prod")) $("#sx-prod").innerHTML = `<div class="sxt">이 원료 쓴 건기식 제품<a data-go="prod" data-lk data-q="${esc(q)}">전체 보기</a></div>` + (idx.length ? `<div class="sxl"><span>신고 제품</span><span>업체 ${new Set(idx.map(i => PRODR[i].co)).size}곳</span></div>` + idx.slice(0, 2).map(i => `<div class="sxl"><span>${esc(PRODR[i].n)}</span><span>${esc(PRODR[i].co)}${coLine(PRODR[i].co)}</span></div>`).join("") : `<div class="none">신고 제품 없음</div>`); });
   
   if (await loadDomYears([]) && await loadDomMk()) { await loadDomCo();
     const TK = T.some(t => /[가-힣]/.test(t)) ? T.filter(t => /[가-힣]/.test(t)) : T; 
     const fq = formOf(q), G = new Map(); for (let i = 0; i < DOMMK.length; i++) if (hitAny(DOMMK.N[i], TK)) { const x = DOMMK[i], co = DOMIDX.cos[x[1]], fr = formRank(fq, x[0]), g = G.get(co) || { co, n: x[0], dt: "", live: false, fr: 9 }; if (fr < g.fr || (fr === g.fr && x[2] > g.dt)) { g.dt = x[2]; g.n = x[0]; g.fr = fr; } if (!x[4]) g.live = true; G.set(co, g); }
     const gs = [...G.values()].sort((a, b) => (a.fr - b.fr) || (b.live - a.live) || b.dt.localeCompare(a.dt));
     ALT.dom = gs; renderAlt(ALT, $("#sx-alt"));
-    if ($("#sx-dom")) $("#sx-dom").innerHTML = `<div class="sxt">국내 제조업체<a data-go="dom" data-q="${esc(q)}">전체 보기</a></div>` + (gs.length ? [...gs].sort((a, b) => isOurSup(b.co) - isOurSup(a.co)).slice(0, 4).map(g => `<div class="sxl"><span><b>${coN(g.co, esc(g.co))}</b> ${esc(g.n)}${coLine(g.co)}</span><span>${fmtDate(g.dt)}</span></div>`).join("") : `<div class="none">원료로 보고한 국내 업체 없음${DOMIDX.partial ? ` (자료 받는 중 · ${domProgT()})` : ""}</div>`);
+    if ($("#sx-dom")) $("#sx-dom").innerHTML = `<div class="sxt">국내 제조업체<a data-go="dom" data-lk data-q="${esc(q)}">전체 보기</a></div>` + (gs.length ? [...gs].sort((a, b) => isOurSup(b.co) - isOurSup(a.co)).slice(0, 4).map(g => `<div class="sxl"><span><b>${coN(g.co, esc(g.co))}</b> ${esc(g.n)}${coLine(g.co)}</span><span>${fmtDate(g.dt)}</span></div>`).join("") : `<div class="none">원료로 보고한 국내 업체 없음${DOMIDX.partial ? ` (자료 받는 중 · ${domProgT()})` : ""}</div>`);
   } else if ($("#sx-dom")) $("#sx-dom").innerHTML = `<div class="sxt">국내 제조업체</div><div class="none">국내식품 자료 받는 중</div>`;
 }
 
@@ -1358,9 +1392,9 @@ function vMat(v, q, sub) {
     if (g3.length) acts.push(`<button class="abtn pri" data-go="spec" data-q="${esc(g3[0].name)}">${ic("file-certificate")}${esc(g3[0].name)} 규격 보기</button>`);
     if (pe.length) acts.push(`<button class="abtn" data-go="pest" data-q="${esc(lq)}">${ic("plant-2")}잔류농약 기준 ${pe.length}건</button>`);
     if (add.length) acts.push(`<button class="abtn" data-go="add" data-q="=${esc(addNames(add[0])[0])}">${ic("flask")}첨가물 사용기준</button>`);
-    acts.push(`<button class="abtn" data-go="prod" data-q="${esc(lq)}">${ic("package")}이 원료 쓴 제품 사례</button>`);
-    acts.push(`<button class="abtn" data-go="dom" data-q="${esc(lq)}">${ic("building-store")}국내식품 보고</button>`);
-    acts.push(`<button class="abtn" data-go="imp" data-q="${esc(lq)}">${ic("truck-delivery")}수입 실적</button>`);
+    acts.push(`<button class="abtn" data-go="prod" data-lk data-q="${esc(q)}">${ic("package")}이 원료 쓴 제품 사례</button>`);
+    acts.push(`<button class="abtn" data-go="dom" data-lk data-q="${esc(q)}">${ic("building-store")}국내식품 보고</button>`);
+    acts.push(`<button class="abtn" data-go="imp" data-lk data-q="${esc(q)}">${ic("truck-delivery")}수입 실적</button>`);
     acts.push(`<button class="abtn" data-go="law" data-sub="search" data-q="${esc(lq)}">${ic("book")}원문에서 찾기</button>`);
     h += `<div class="actions">${acts.join("")}</div>`;
     h += MATX;  
