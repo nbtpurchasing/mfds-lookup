@@ -81,7 +81,7 @@ jobs:
           if (-not $light) { $steps += ,@("수입신고(바뀐 날만)", "../../tools/import_months.js", "run", "..", "150", "--max-min", "60", "--used", "3000") }
           else { $steps += ,@("수입신고(최근 7일)", "../../tools/import_months.js", "recent", "..", "30", "7") }
           # 중국 사이트는 GitHub에서 안 열려서 PC가 받아 law 가지로 넘긴 것을 씀(prepare의 pc_import.js)
-          if (-not $light) { $steps += ,@("미국·호주·EU 원료 기준", "../../tools/abroad.js", "fetch", "..", "us,au,eu") }
+          if (-not $light) { $steps += ,@("미국·호주·EU·대만 원료 기준", "../../tools/abroad.js", "fetch", "..", "us,au,eu,tw") }
           function Run-Step($s) {
             Write-Host "::group::$($s[0])"
             $script:tail = @()
