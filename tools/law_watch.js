@@ -61,7 +61,7 @@ function build(out, files) {
     const { o, ...src } = SRC.D[u]; D[u] = { ...src, man: (SRC.man || {})[u], at: good ? good.at : "", pdf: good ? good.pdf : /\.pdf/i.test(u) ? 1 : 0, fr: good ? good.fr : 0, ...(c ? { chg: c.chg, add: c.add, n: c.n } : {}) }; }
   SRC.Q.forEach(x => { const id = hash(x[0] + x[1] + x[4]), r = SS.map(s => s[x[2]]).filter(o => o && o.q && id in o.q).sort((a, b) => b.at < a.at ? -1 : 1)[0]; Q.push([x[0], x[1], x[2], x[3], x[4], r ? r.q[id] : (SRC.man || {})[x[2]] ? -2 : -1]); }); // 0=원문에 없음, 1이상=있음(쪽), -1=자동 확인 못 함, -2=사람이 열어 확인
   // 새 법규(law_new.js)와 다시 뽑은 목록(relist.js)의 상태
-  const dir = path.dirname(files[0]), NEW = require("./law_new.js").pack(["새법규_gh.json", "새법규_pc.json"].map(f => path.join(dir, f))), RL = {}, x = read(path.join(dir, "뽑은목록.json")) || {}, NM = { jp: "일본", ru: "러시아", id: "인도네시아", vn: "베트남", sg: "싱가포르", my: "말레이시아", th: "태국", thb: "태국" };
+  const dir = path.dirname(files[0]), NEW = require("./law_new.js").pack(["새법규_gh.json", "새법규_pc.json"].map(f => path.join(dir, f))), RL = {}, x = read(path.join(dir, "뽑은목록.json")) || {}, NM = { jp: "일본", ru: "러시아", id: "인도네시아", vn: "베트남", sg: "싱가포르", my: "말레이시아", th: "태국", thb: "태국", fz: "호주" };
   for (const k in x) { const n = NM[k], o = x[k]; (RL[n] = RL[n] || []).push({ at: o.at || "", err: o.err || "", chg: o.chg || "", add: (o.add || []).length, del: (o.del || []).length }); }
   fs.mkdirSync(out, { recursive: true }); fs.writeFileSync(path.join(out, "법규근거.js"), "window.LAWS=" + JSON.stringify({ asOf: kst(), rev: SRC.rev, done: SRC.done || [], D, Q, SITE: SRC.SITE, NEW, RL }) + ";\n");
   console.log("법규근거.js", Object.keys(D).length, "문서, 인용", Q.length, "확인됨", Q.filter(x => x[5] > 0).length);

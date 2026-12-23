@@ -4,7 +4,7 @@ const fs = require("fs"), path = require("path"), os = require("os"), { execFile
 const kst = () => new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10), rd = f => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { return null; } };
 const J = a => a.join(" ").replace(/- (?=[a-z])/g, "-").replace(/\s+/g, " ").trim(), split = t => t.replace(/\r|\f/g, "").split("\n").map(s => s.trim());
 async function get(u, pdf) { let e; for (let i = 0; i < 3; i++) try { if (i) await new Promise(r => setTimeout(r, 3000)); const r = await fetch(u, { headers: { "User-Agent": "Mozilla/5.0 (compatible; law-source-check/1.0)" }, signal: AbortSignal.timeout(120000) }); if (r.status !== 200) throw new Error("응답 " + r.status); const b = Buffer.from(await r.arrayBuffer()); if (!pdf) return b.toString("utf8"); if (!b.slice(0, 1024).includes("%PDF")) throw new Error("PDF가 아님"); return b; } catch (x) { e = x; } throw new Error(/timeout/i.test(e.name + e.message) ? "시간 초과" : /응답|PDF/.test(e.message) ? e.message : "접속 안 됨"); }
-function text(b, raw) { const f = path.join(os.tmpdir(), "rl" + process.pid + Math.random().toString(36).slice(2) + ".pdf"); fs.writeFileSync(f, b); try { execFileSync("pdftotext", ["-enc", "UTF-8", ...(raw ? ["-raw"] : []), f, f + ".txt"], { stdio: "ignore", timeout: 180000 }); return fs.readFileSync(f + ".txt", "utf8"); } finally { for (const x of [f, f + ".txt"]) try { fs.unlinkSync(x); } catch (e) {} } }
+function text(b, raw) { const f = path.join(os.tmpdir(), "rl" + process.pid + Math.random().toString(36).slice(2) + ".pdf"); fs.writeFileSync(f, b); try { execFileSync("pdftotext", ["-enc", "UTF-8", ...(raw === "table" ? ["-table"] : raw ? ["-raw"] : []), f, f + ".txt"], { stdio: "ignore", timeout: 180000 }); return fs.readFileSync(f + ".txt", "utf8"); } finally { for (const x of [f, f + ".txt"]) try { fs.unlinkSync(x); } catch (e) {} } }
 /* 일본: 별첨1(의약품)·별첨2(비의약품), 각각 1 식물 / 2 동물 / 3 그 밖 */
 function jp(t) {
   const L = split(t), at = (re, from) => { const i = L.findIndex((l, k) => k > from && re.test(l)); if (i < 0) throw new Error("일본 표 구획을 못 찾음 " + re); return i; };
@@ -73,6 +73,18 @@ function th(t) {
     for (const x of rest.matchAll(/ปริมาณ((?:(?!ปริมาณ).){0,160}?)ไม่เกิน\s*([\d.,]+)\s*(มิลลิกรัม|ไมโครกรัม|กรัม|หน่วยสากล)\s*ต่อวัน/g)) { const s = x[1], b = (s.match(/\(([A-Za-z][^)]*)\)/) || [])[1]; lim.push((/สารสกัด/.test(s) ? "추출물" : /บดผง/.test(s) ? "분말" : /ใยอาหาร/.test(s) ? "식이섬유" : b || (lat ? "정해진 성분" : "이 원료")) + " 하루 " + x[2] + " " + UN[x[3]] + " 이하"); }
     return [lat, en, [...new Set(lim)].join(" · "), /ห้าม|คำเตือน|ค าเตือน/.test(rest) ? 1 : 0]; }) };
 }
+/* 호주·뉴질랜드 FSANZ 새 원료 문의 판단 기록: [이름, n 신소재로 봄 / o 신소재 아님으로 봄 / c 원문 확인, 이유] */
+function fz(t) {
+  const out = [], top = L => { const f = {}; L.forEach(x => f[x] = (f[x] || 0) + 1); return +Object.entries(f).sort((a, b) => b[1] - a[1])[0][0]; }; let cur = null, cb = 0, cj = 0;
+  for (const pg of t.split("\f")) { const L = pg.replace(/\r/g, "").split("\n"), b = L.map(l => l.indexOf("•")).filter(x => x > 5); if (b.length) cb = top(b);
+    const h = L.find(l => /Outcome View/.test(l) && /Justification/.test(l)); if (h) cj = h.indexOf("Justification");
+    const js = L.map(l => { const i = l.indexOf("•"); if (i < 5) return 0; const m = l.slice(i).match(/food\s{2,}(\S)/); return m ? i + m.index + m[0].length - 1 : 0; }).filter(Boolean); if (js.length) cj = top(js);
+    for (const l of L) { if (!l.trim() || /^\s*(Record of views formed|December \d{4}|[A-Z][a-z]+ 20\d\d\s+\d|Food Standards Australia|Food or food|ingredient\s*$|\d{1,3}\s*$)|Outcome View/.test(l)) continue;
+      const i = l.indexOf("•"), n = l.slice(0, i > 5 ? i : cb).trim(), v = (i > 5 ? l.slice(i + 1, Math.max(cj, i + 2)) : l.slice(cb, cj)).replace(/\s+/g, " ").trim(), j = l.slice(cj).trim();
+      if (i > 5 && /^(non-?\s?)?traditional/i.test(v)) { cur = { n: [], o: [], j: [] }; out.push(cur); } if (!cur) continue; if (n) cur.n.push(n); if (v) cur.o.push(v); if (j) cur.j.push(j); } }
+  const all = (t.match(/•\s*(non-?\s*)?traditional/gi) || []).length; if (out.length !== all) throw new Error(`호주 기록의 줄 수가 안 맞음 ${out.length}/${all}`);
+  return { fz: out.map(r => { const n = r.n.join(" ").replace(/\s+/g, " ").replace(/\) [A-Z][a-z]+ \([^)]*\) – see ‘[^’]*’$/, ")").replace(/\s+See ‘Justification.*$| Plant colloidal minerals \(see .*$|\s*\d{1,2} Refer to information.*?(?=$| \(20)/g, "").replace(/ (20[012]\d)(?= \(20)/, "").replace(/^(.{4,}?)\s+(20[012]\d)(?:\D.*)?$/, "$1 ($2)"), o = r.o.join(" "), one = (r.o.join("|").match(/(^|\|)\s*(not )?novel/gi) || []).length === 1 && !/regulate as|no view/i.test(o); return [n, !one ? "c" : /not novel/i.test(o) ? "o" : "n", r.j.join(" ").replace(/\s+/g, " ").slice(0, 260)]; }) };
+}
 const A = "abroad_seed/more.json";
 // 태국 안내 목록: 식품보충제 법규 페이지에서 같은 이름의 가장 새 파일(번호가 큰 것)
 const thUrl = async () => { const P = "https://food.fda.moph.go.th/food-law/f2-food-supplement", h = await get(P), m = [...new Set([...h.matchAll(/href="([^"]*media\.php\?id=(\d+)&(?:amp;)?name=Advice_positiveList[^"]*)"/g)].map(x => x[2] + " " + new URL(x[1].replace(/&amp;/g, "&"), P).href))].sort((a, b) => BigInt(b.split(" ")[0]) > BigInt(a.split(" ")[0]) ? 1 : -1).map(x => x.slice(x.indexOf(" ") + 1)); return [...m, "https://food.fda.moph.go.th/media.php?id=509717771454652416&name=Advice_positiveList.pdf"]; };
@@ -87,6 +99,8 @@ const SRC = {
   my: { n: "말레이시아", raw: 1, f: my, keys: ["my"], must: o => o.my.some(x => /Lovastatin/.test(x[1])) && o.my.some(x => /DMAA/.test(x[1])), async url() { return ["https://www.npra.gov.my/easyarticles/images/users/1153/drgd_appendices/APPENDIX-18-List-of-Permitted-Prohibited-and-Restricted-Substances.pdf"]; } },
   thb: { n: "태국 금지", raw: 1, f: thb, keys: ["thb"], must: o => ["Abrus precatorius", "Aconitum"].every(z => o.thb.some(x => x.includes(z))), async url() { return ["https://exfood.fda.moph.go.th/law/data/announ_moph/P424_E.pdf"]; } },
   th: { n: "태국 안내", raw: 1, f: th, keys: ["th"], must: o => ["Curcuma", "Camellia sinensis", "Garcinia"].every(z => o.th.some(x => x[0].includes(z))), url: thUrl },
+  fz: { n: "호주·뉴질랜드 판단 기록", raw: "table", f: fz, keys: ["fz"], must: o => o.fz.length > 300 && ["Withania somnifera", "Garcinia mangostana", "Theanine"].every(z => o.fz.some(x => x[0].includes(z))),
+    async url() { const P = "https://www.foodstandards.gov.au/business/novel/novelrecs", h = await get(P), m = [...h.matchAll(/href="([^"]+\.pdf[^"]*)"/g)].map(x => new URL(x[1], P).href).find(u => /Record/i.test(u)); if (!m) throw new Error("호주 기록 주소를 못 찾음"); return [m]; } },
   vn: { n: "베트남", f: vn, keys: ["vn"], must: o => ["sibutramin", "sildenafil"].every(z => o.vn.some(x => x.toLowerCase().includes(z))),
     async url() { return ["https://congbaocdn.chinhphu.vn/CongBaoCP/VanBan/2021/6/34025/36302-1-2021677-67810-2021-tt-byt.pdf"]; } },
 };
