@@ -245,7 +245,7 @@ document.addEventListener("click", e => {
   const cv = e.target.closest("[data-csv]"); if (cv) { e.preventDefault(); if (CSV[cv.dataset.csv]) saveCSV(CSV[cv.dataset.csv]); return; }
   const fv = e.target.closest("[data-fav]"); if (fv) { e.preventDefault(); toggleFav(fv.dataset.fav, fv.dataset.label || ""); fv.classList.toggle("on", isFav(fv.dataset.fav)); fv.innerHTML = favLabel(fv.dataset.fav); return; }
   const cm = e.target.closest("[data-cmp]"); if (cm) { e.preventDefault(); toggleCmp(cm.dataset.cmp); $$(`[data-cmp="${CSS.escape(cm.dataset.cmp)}"]`).forEach(b => { b.classList.toggle("on", inCmp(b.dataset.cmp)); b.innerHTML = cmpLabel(b.dataset.cmp, b.dataset.small); }); const n = $("#cmpN"); if (n) n.textContent = getCmp().length; return; }
-  const g = e.target.closest("[data-go]"); if (g) { e.preventDefault(); go(g.dataset.go, g.dataset.q || "", g.dataset.sub || ""); return; }
+  const g = e.target.closest("[data-go]"); if (g) { e.preventDefault(); if (popWant(g)) return matPop(g.dataset.q); if (popDlg && popDlg.open) popDlg.close(); go(g.dataset.go, g.dataset.q || "", g.dataset.sub || ""); return; }
   const s = e.target.closest("[data-sugg]"); if (s) { const inp = $("#view .sbox input"); if (inp) { inp.value = s.dataset.sugg; inp.dispatchEvent(new Event("input")); } }
 });
 document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches && e.target.matches('.ccard[role="button"]')) e.target.click(); });
@@ -408,13 +408,14 @@ function kindFind(q) {
   const seen = new Set(), food = [...A.L.a1.map(r => ["green", "가능", r]), ...A.L.a3.map(r => ["green", "가능", r]), ...A.L.a2.map(r => ["amber", "제한적 사용", r])].filter(x => { const k = x[2].name + x[2].part; return seen.has(k) ? false : seen.add(k); });
   return { K, A, gj, ind, food, add: A.add };
 }
-function kindBox(q) {
-  const el = $("#sx-kind"); if (!el) return; const R = kindFind(q), n = [...R.gj.map(x => x.name), ...R.ind.map(x => x.n)]; if (R.gj.length + R.ind.length + R.food.length < 2) return;
+function kindBox(q, at) {
+  const el = at || $("#sx-kind"); if (!el) return; const R = kindFind(q), n = [...R.gj.map(x => x.name), ...R.ind.map(x => x.n)]; if (R.gj.length + R.ind.length + R.food.length < 2) return;
   const c = [["고시형", R.gj.length], ["개별인정", indGroup(R.ind).length], ["일반식품", R.food.length]].filter(x => x[1]).map(x => `${x[0]} ${x[1]}`).join(" · ");
   el.innerHTML = `<button class="sum1" data-go="kind" data-q="${esc(q)}"><b>${esc(q)} 종류</b><span>${c}</span><span class="dim">${[...new Set(n)].slice(0, 3).map(x => esc(x.length > 24 ? x.slice(0, 24) + "…" : x)).join(", ")}</span><span class="go1">종류별로 보기 ${ic("arrow-right")}</span></button>`;
 }
-function vKind(v, q) {
-  v.innerHTML = head(modOf("kind")) + `<div class="panel">${searchBox("kq", "원료 또는 기능 (예: 마그네슘, 홍삼, 유산균, 눈 건강)", q, null)}<div class="natf" style="margin:12px 0 0"><span class="dim">기능으로 찾기</span>${FNX.slice(0, 18).map(f => `<button class="chip" data-kf="${esc(f[0])}">${esc(f[0])}</button>`).join("")}</div><div id="kout"></div></div>`;
+function vKind(v, q, pop) {
+  pop = pop === true; const $ = s => v.querySelector(s);
+  v.innerHTML = pop ? `<input id="kq" type="hidden" value="${esc(q)}"><div id="kout"></div>` : head(modOf("kind")) + `<div class="panel">${searchBox("kq", "원료 또는 기능 (예: 마그네슘, 홍삼, 유산균, 눈 건강)", q, null)}<div class="natf" style="margin:12px 0 0"><span class="dim">기능으로 찾기</span>${FNX.slice(0, 18).map(f => `<button class="chip" data-kf="${esc(f[0])}">${esc(f[0])}</button>`).join("")}</div><div id="kout"></div></div>`;
   const out = $("#kout"); let tok = 0;
   const more = (rows, n) => rows.length > n ? rows.slice(0, n).join("") + rows.slice(n).map(r => r.replace(/^<tr/, '<tr class="kmo" hidden')).join("") : rows.join("");
   const T = (id, title, note, H, rows, n = 8) => rows.length ? `<section class="ksec" id="${id}"><div class="kh">${title} <span class="tag gray">${rows.length}</span><small>${note}</small></div><div class="tw natw"><table class="t kt"><thead><tr>${H.map(x => `<th>${x}</th>`).join("")}</tr></thead><tbody>${more(rows, n)}</tbody></table></div>${rows.length > n ? `<button class="srcb" data-kmo>나머지 ${rows.length - n}개 더 보기 ${ic("chevron-down")}</button>` : ""}</section>` : "";
@@ -426,12 +427,12 @@ function vKind(v, q) {
     let gjH, gjR; if (!R.F && (nut || (prob && R.gj.length === 1))) { gjH = [prob ? "균종" : "종류", prob ? "" : "영문명", "공전 항목"]; gjR = R.gj.flatMap(x => { const L = prob === x ? strainOf(x).map(s => [s, s]) : rawLs(x).map(l => { const m = l.match(/^(.*?)\s*[(（]([A-Za-z].*)[)）]\s*$/); return m ? [m[1], m[2]] : [l, ""]; }); return [...new Map(L.map(l => [l[0], l])).values()].map(l => `<tr><td><b>${esc(l[0])}</b></td><td class="sm">${esc(l[1] === l[0] ? "" : l[1])}</td><td class="sm"><a data-go="spec" data-q="${esc(x.name)}">${esc(x.name)} · 제3. ${esc(x.code)}</a></td></tr>`); }); }
     else { gjH = ["원료", "만들 수 있는 원재료", "하루 섭취량", "기능성 (도움을 줄 수 있음)"]; gjR = R.gj.map(x => `<tr><td><a data-go="spec" data-q="${esc(x.name)}"><b>${esc(x.name)}</b></a></td><td class="sm">${cutx(rawLs(x).join(", "), 90)}</td><td class="sm">${intakeLs(x.intake) || cutx(x.intake, 160)}</td><td class="sm">${cutx(fnShort(one(x.func)), 80)}</td></tr>`); }
     const ind = indGroup(R.ind).map(x => `<tr><td><a data-go="mat" data-q="${esc(x.n)}"><b>${esc(x.n)}</b></a></td><td class="sm">${cutx([...x.f].join(" / "), 80) || "-"}</td><td class="sm">${cutx([...x.d].join(" / "), 45) || "-"}</td><td class="sm">${cutx(x.nos.slice(0, 3).join(", "), 60)}${x.nos.length > 3 ? ` 외 ${x.nos.length - 3}건` : ""}</td></tr>`);
-    const food = R.food.map(([c, t, r]) => `<tr><td><b>${esc(r.name)}</b></td><td><span class="tag ${c}">${t}</span></td><td class="sm">${esc(dash(r.part) || "-")}</td><td class="sm">${cutx(dash(r.latin), 60)}</td><td class="sm">${cutx(dash(r.condition), 80) || "-"}</td></tr>`);
+    const food = R.food.map(([c, t, r]) => `<tr><td><a data-go="mat" data-q="${esc(r.name)}"><b>${esc(r.name)}</b></a></td><td><span class="tag ${c}">${t}</span></td><td class="sm">${esc(dash(r.part) || "-")}</td><td class="sm">${cutx(dash(r.latin), 60)}</td><td class="sm">${cutx(dash(r.condition), 80) || "-"}</td></tr>`);
     const jump = [["k1", "건기식 고시형", gjR.length], ["k2", "건기식 개별인정", ind.length], ["k3", "일반식품", food.length], ["k4", "최근 수입", -1]].filter(x => x[2] && !(R.F && x[0] === "k4")); if (R.K && R.K.imp) jump.unshift(jump.pop()); const bad = R.A && R.A.hf[0] === "bad" ? R.A.hf : null;
-    out.innerHTML = `<div class="kh" style="margin-top:16px">${esc(R.F ? R.F[0] + " 기능성 원료" : q + ", 어떤 종류를 쓸 수 있나요?")}</div>${bad ? `<div class="note red" style="margin:8px 0"><b>${esc(bad[2])}</b> ${esc(bad[3])}</div>` : ""}<div class="natf">${jump.map(x => `<button class="chip" data-kj="${x[0]}">${x[1]} <b>${x[2] < 0 ? "…" : x[2]}</b></button>`).join("")}</div>${R.F || !R.A ? "" : '<div id="sx-abroad" style="margin-top:10px"></div>'}
+    out.innerHTML = `<div class="kh" style="margin-top:16px">${esc(R.F ? R.F[0] + " 기능성 원료" : q + ", 어떤 종류를 쓸 수 있나요?")}</div>${bad ? `<div class="note red" style="margin:8px 0"><b>${esc(bad[2])}</b> ${esc(bad[3])}</div>` : ""}<div class="natf">${jump.map(x => `<button class="chip" data-kj="${x[0]}">${x[1]} <b>${x[2] < 0 ? "…" : x[2]}</b></button>`).join("")}</div>${pop || R.F || !R.A ? "" : '<div id="sx-abroad" style="margin-top:10px"></div>'}
       ${R.K && R.K.imp ? '<section class="ksec" id="k4"></section>' : ""}${T("k1", '<span class="tag green">건기식</span> 고시형', "공전 규격에 맞으면 어느 회사 원료든 쓸 수 있어요", gjH, gjR)}${T("k2", '<span class="tag amber">건기식</span> 개별인정', "인정받은 회사의 원료만 쓸 수 있어요", ["원료", "기능성 (도움을 줄 수 있음)", "하루 섭취량", "인정번호"], ind)}${T("k3", '<span class="tag green">일반식품</span> 식품공전 원료 목록', "적힌 부위만 쓸 수 있어요", ["원료", "사용", "부위", "학명", "조건"], food)}
       ${R.F || (R.K && R.K.imp) ? "" : '<section class="ksec" id="k4"></section>'}${!bad && !gjR.length && !ind.length && !food.length ? `<div class="none">식약처 원료 목록에 '${esc(q)}' 이름이 없어요.</div>` : ""}`;
-    if (R.F) return; if (R.A && $("#sx-abroad")) abroadBox(q, R.A); const el = $("#k4"); el.innerHTML = '<div class="kh">최근 3년 수입된 종류</div><div class="none">불러오는 중…</div>';
+    if (R.F) return; if (R.A && $("#sx-abroad")) abroadBox(q, R.A, $("#sx-abroad")); const el = $("#k4"); el.innerHTML = '<div class="kh">최근 3년 수입된 종류</div><div class="none">불러오는 중…</div>';
     loadImh(() => { if (my !== tok || !el.isConnected) return; const lim = new Date(Date.now() - 3 * 365 * 864e5).toISOString().slice(0, 10).replace(/-/g, ""), K = R.K, qs = R.A.qs, G = new Map(), P = new Map(), byOrg = K && K.imp, B = byOrg ? K.org : KFORM;
       const nm0 = r => r.ko + " | " + r.en, hit = byOrg ? r => { const n = nm0(r); return KPLANT.test(n) && !KANIM.test(n) ? 2 : K.imp.test(n) && !K.skip.test(n) ? 1 : 0; } : r => matchW(qs, nm0(r)) ? 1 : 0;
       for (const r of IMHR) { if (!r.rw || String(r.dt).replace(/-/g, "") < lim || /\(제\d{4}-/.test(r.itm)) continue; const h = hit(r); if (!h) continue; const M = h === 2 ? P : G, k = (r.en || r.ko).toUpperCase().replace(/\s+/g, " "), g = M.get(k); if (!g) M.set(k, { r, n: 1, mf: new Set([r.mf]) }); else { g.n++; g.mf.add(r.mf); if (r.dt > g.r.dt) g.r = r; } }
@@ -444,6 +445,7 @@ function vKind(v, q) {
       el.querySelectorAll("[data-kall]").forEach(b => b.onclick = () => { const tr = b.closest("tr").nextElementSibling, L = S[+b.dataset.kall][1]; tr.hidden = !tr.hidden; b.textContent = tr.hidden ? "모두 보기" : "접기"; if (!tr.hidden && !tr.dataset.on) { tr.dataset.on = 1; tr.firstElementChild.innerHTML = `<div class="tw" style="max-height:360px"><table class="t"><thead><tr><th>제품명</th><th>영문명</th><th>제조사</th><th>나라</th><th>횟수</th><th>최근</th></tr></thead><tbody>${L.slice(0, 300).map(g => `<tr><td>${esc(g.r.ko)}</td><td class="sm">${esc(g.r.en)}</td><td class="sm">${esc(g.r.mf)}${g.mf.size > 1 ? ` 외 ${g.mf.size - 1}` : ""}</td><td class="sm">${esc(g.r.mc)}</td><td>${g.n}</td><td class="sm">${esc(String(g.r.dt).replace(/^(\d{4})(\d\d)(\d\d)$/, "$1-$2-$3"))}</td></tr>`).join("")}</tbody></table></div>${L.length > 300 ? `<div class="knote">${L.length}종 중 많이 들어온 300종이에요.</div>` : ""}`; } }); });
   };
   out.addEventListener("click", e => { const m = e.target.closest("[data-kmo]"); if (m) { m.previousElementSibling.querySelectorAll(".kmo").forEach(x => x.hidden = false); m.remove(); return; } const j = e.target.closest("[data-kj]"); if (j) { const s = $("#" + j.dataset.kj); if (s) s.scrollIntoView({ behavior: "smooth", block: "start" }); } });
+  if (pop) return ask();
   $$("#view [data-kf]").forEach(b => b.onclick = () => { $("#kq").value = b.dataset.kf; $("#kq").dispatchEvent(new Event("input")); });
   bindSearch("kq", ask);
 }
@@ -658,8 +660,8 @@ const natNew = (L, n) => { const lim = new Date(Date.now() - 30 * 864e5).toISOSt
 const natNews = (L, n) => { const X = (L.NEW || {})[n]; if (!X) return ""; const T = (L.RL || {})[n] || [], bad = T.find(x => x.err);
   return `<section class="natr2"><h5>최근 나온 법규</h5><div>${X.L.length ? `<ul class="newl">${X.L.slice(0, 8).map(x => `<li><span class="dim">${esc(x[2])}${x[3] ? "" : " 발견"}</span> <a href="${esc(x[1])}" data-law="${esc(x[1])}" title="${esc(x[0])}">${esc(natTt(x[0]))}</a>${(L.done || []).includes(x[1]) ? ' <span class="tag green">읽고 확인함</span>' : natNew(L, n).includes(x) ? ' <span class="tag red">새로 나옴 · 확인 필요</span>' : ""}</li>`).join("")}</ul>` : '<div class="dim">최근 120일 안에 찾은 새 법규가 없어요</div>'}<div class="knote">${X.at ? `정부 공지 페이지 ${X.all}곳을 매일 봐요. 마지막 확인 ${esc(X.at)}` : "정부 공지 페이지를 아직 확인하지 못했어요"}${X.ok < X.all ? ` (${X.all - X.ok}곳은 못 엶)` : ""}. 제목은 원문 그대로예요. <a href="${esc(X.see)}" data-law="${esc(X.see)}">공지 페이지 열기</a>${bad ? `<br><b>원료 목록을 새로 뽑지 못해 전에 것을 써요: ${esc(bad.err)}</b>` : ""}</div></div></section>`; };
  
-async function abroadBox(q, A) {
-  const el = $("#sx-abroad"); if (!el) return; const line = x => `<button class="sum1" data-go="nat" data-q="${esc(q)}"><b>나라별 기준</b>${x}<span class="go1">18개국 보기 ${ic("arrow-right")}</span></button>`;
+async function abroadBox(q, A, at) {
+  const el = at || $("#sx-abroad"); if (!el) return; const line = x => `<button class="sum1" data-go="nat" data-q="${esc(q)}"><b>나라별 기준</b>${x}<span class="go1">18개국 보기 ${ic("arrow-right")}</span></button>`;
   el.innerHTML = line('<span class="dim">확인 중…</span>');
   let D; try { D = await loadAbroad(); } catch (_) { if (el.isConnected) el.innerHTML = line('<span class="dim">자료를 불러오지 못했어요</span>'); return; }
   if (!el.isConnected) return; const r = abCalc(q, A, D), pick = c => r.C.filter((_, i) => r.S[i][0] === c);
@@ -737,15 +739,38 @@ function vNat(v, q) {
   bindSearch("nq", ask);
 }
  
-async function vCard(v, q) {
-  if (!q) return go("home");
+ 
+let popDlg = null, popQ = [];
+ 
+const popName = q => { q = String(q || "").trim(); if (!/[(（/®™]/.test(q)) return q; const it = ITEMS.find(x => x.name === q), k = indKey(q), iv = INDIV.filter(x => indKey(x.n) === k); if (!it && !iv.length) return q;
+  const ok = n => { const A = analyzeMat(n); return it ? A.g3.includes(it) : A.ind.some(x => iv.includes(x)); }, b = q.replace(/\([^)]*\)/g, "").replace(/[®™Ⓡⓡ]/g, "").trim();
+  return [b, ...b.split("/"), ...[...q.matchAll(/\(([^)]*)\)/g)].flatMap(m => m[1].split(","))].map(x => x.trim()).filter(x => x.length > 1 && !(it && x.includes("/"))).find(ok) || q; };
+const popWant = g => g.tagName === "A" && /^(mat|spec|card)$/.test(g.dataset.go) && !g.dataset.sub && (g.dataset.q || "").trim() && !!g.closest("td") && !(popDlg && popDlg.open && popQ[popQ.length - 1] === popName(g.dataset.q));
+function matPop(q, back) {
+  q = popName(q); if (!q) return;
+  if (!popDlg) { popDlg = document.createElement("dialog"); popDlg.className = "natdlg popdlg"; document.body.appendChild(popDlg);
+    popDlg.addEventListener("click", e => { if (e.target === popDlg || e.target.closest("[data-x]")) return popDlg.close(); if (e.target.closest("[data-pb]")) { popQ.pop(); return matPop(popQ.pop()); } const j = e.target.closest("[data-pj]"); if (j) { const s = popDlg.querySelector(j.dataset.pj); if (s) s.scrollIntoView({ behavior: "smooth", block: "start" }); } });
+    popDlg.addEventListener("close", () => { popDlg.innerHTML = ""; popQ = []; }); addEventListener("popstate", () => { if (popDlg.open) popDlg.close(); }); }
+  popQ.push(q);
+  popDlg.innerHTML = `<div class="natdh"><h3>${esc(q)}</h3>${popQ.length > 1 ? `<button class="abtn" data-pb>${ic("arrow-left")}${esc(popQ[popQ.length - 2])}</button>` : ""}<button class="abtn" data-go="card" data-q="${esc(q)}">전체 화면으로</button><button class="abtn" data-x aria-label="닫기">닫기</button></div><div class="natf popj">${[["#sx-top", "판정"], ["#sx-kind", "종류 · 섭취량"], ["#sx-abroad", "나라별 기준"], [".sxg", "규격 · 업체 · 수입 · 제품"]].map(x => `<button class="chip" data-pj="${x[0]}">${x[1]}</button>`).join("")}</div><div class="natdb"><div id="sx-top"></div></div>`;
+  const v = popDlg.querySelector("#sx-top"); if (!popDlg.open) popDlg.showModal(); popDlg.querySelector(".natdb").scrollTop = 0;
+  vCard(v, q, true); vKind(v.querySelector("#sx-kind"), q, true);
+  const el = v.querySelector("#sx-abroad"); el.innerHTML = '<div class="kh">나라별 기준</div><div class="none">불러오는 중…</div>';
+  Promise.all([loadLaws(), loadAbroad()]).then(([L, D]) => { if (!el.isConnected) return; const r = abCalc(q, analyzeMat(q), D);
+    el.innerHTML = `<div class="kh">나라별 기준</div>${r.blind ? '<div class="note amber" style="margin:8px 0">영문명이나 학명을 찾지 못해서 확인하지 못했어요. 영문명이나 학명으로 다시 검색해 주세요.</div>' : natSecs(r, L) + '<div class="knote">나라를 누르면 근거와 법규 원문이 나와요. 수출 전 최종 판단은 원문으로 해 주세요.</div>'}`;
+    const g = el.querySelector("#ng-gray"); if (g) { const d = document.createElement("details"); d.className = "popg"; d.innerHTML = `<summary>확인 필요 ${r.S.filter(s => s[0] === "gray").length}개 나라 보기 <small>정부 목록에서 못 찾았어요. 금지라는 뜻은 아니에요</small></summary>`; g.replaceWith(d); d.appendChild(g); }
+    el.querySelectorAll("[data-nc]").forEach(b => { b.onclick = () => natOpen(b.dataset.nc, q, r); b.onkeydown = e => { if (e.key === "Enter") b.onclick(); }; }); })
+    .catch(() => { if (el.isConnected) el.innerHTML = '<div class="kh">나라별 기준</div><div class="none">나라별 자료를 불러오지 못했어요. 새로고침해 주세요.</div>'; });
+}
+async function vCard(v, q, pop) {
+  if (!q) return go("home"); const $ = s => v.querySelector(s);
   const A = analyzeMat(q), T = expand(q);
   const BAS = basisOf(A, q);
   const fT = BAS.warn && A.food[0] !== "bad" ? "부위 확인 필요" : A.food[0] === "ok" ? "사용 가능" : A.food[0] === "warn" ? "제한적 사용 (부위·조건 확인)" : "목록에 없음";
   const hT = A.hf[0] === "bad" ? "제조에 쓸 수 없음" : A.g3.length ? "고시형 — 규격 맞추면 사용" : A.ind.length ? "개별인정 — 인정받은 업체·규격만" : "기능성 원료 아님";
   const ok = A.hf[0] === "bad" ? "bad" : BAS.warn ? "warn" : (A.food[0] === "ok" || A.g3.length) ? "ok" : "warn";
   v.innerHTML = `<div class="sx"><div class="card">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2>${esc(q)}</h2><div style="display:flex;gap:6px">${basketBtn(q)}<button class="abtn" data-go="home">${ic("arrow-left")}처음으로</button></div></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2>${esc(q)}</h2><div style="display:flex;gap:6px">${basketBtn(q)}${pop ? "" : `<button class="abtn" data-go="home">${ic("arrow-left")}처음으로</button>`}</div></div>
     <div class="chips">${T.slice(0, 10).map(t => `<span>${esc(t === norm(q) ? q : (DISP.get(t) || t))}</span>`).join("")}</div>
     <div class="verdict ${ok}">${ic(ok === "ok" ? "circle-check" : ok === "bad" ? "ban" : "alert-circle")}<div><div class="big">식품원료 <b>${fT}</b> &nbsp;·&nbsp; 건기식 <b>${hT}</b></div><div class="why">${A.base ? `<b>${esc(A.base)}</b> 기준으로 판단 · ` : ""}${esc([A.food[3], A.hf[3]].filter(Boolean).join(" · "))}</div>${(() => { const B = BAS; return (B.line ? `<div class="why" style="margin-top:4px">근거: ${B.line}</div>` : "") + (B.warn ? `<div class="why" style="margin-top:6px;color:#9a6700;font-weight:600">${ic("alert-triangle")} ${B.warn}</div>` : ""); })()}</div></div>${A.g3.length ? gjInline(A.g3[0]) : ""}${A.add.length ? addInline(A.add) : ""}
     <div id="sx-kind"></div>
@@ -762,12 +787,12 @@ async function vCard(v, q) {
     </div>
     <div class="acts"><button class="p" id="sxspec">${ic("list-check")}공급사 스펙 확인 항목 (엑셀)</button><button data-go="mat" data-q="${esc(q)}">${ic("list-search")}등재 목록 자세히</button></div>
   </div></div>`;
-  kindBox(q); if (typeof abroadBox === "function") abroadBox(q, A);
+  if (!pop) { kindBox(q, $("#sx-kind")); abroadBox(q, A, $("#sx-abroad")); }
   $("#sxspec").onclick = () => specChecklist(q, A);
   if (window._fromCode && window._fromCode.q === q) { $(".sx h2").parentElement.insertAdjacentHTML("afterend", `<div style="font-size:12.5px;color:var(--ink-3);margin:-4px 0 6px">자재 ${esc(window._fromCode.code)} · ${esc(window._fromCode.name)}</div>`); window._fromCode = null; }
   
   $(".sx h2").nextElementSibling.insertAdjacentHTML("afterbegin", `<button class="abtn" id="sxlink">${ic("link")}링크 복사</button>`);
-  $("#sxlink").onclick = () => { const u = location.href, done = () => { $("#sxlink").innerHTML = ic("check") + "복사됨"; };
+  $("#sxlink").onclick = () => { const u = pop ? location.href.split("#")[0] + "#card/" + encodeURIComponent(q) : location.href, done = () => { $("#sxlink").innerHTML = ic("check") + "복사됨"; };
     (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(done, () => { const t = document.createElement("textarea"); t.value = u; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); done(); }); };
   
   $(".sx .sxg").insertAdjacentHTML("afterend", `<div class="srcl">${ic("book-2")}근거 원문 ${srcLinks(["hf", "food", ...(A.ind.length ? ["ind"] : []), "add", "dom"])}</div>`);
@@ -782,7 +807,7 @@ async function vCard(v, q) {
   const indCo = [...new Map((A.ind || []).filter(x => x.co).map(x => [x.co + "|" + x.no, x])).values()].sort((a, b) => String(b.dt).localeCompare(String(a.dt)));
   if (indCo.length) g1.insertAdjacentHTML("afterend", `<div class="sxb"><div class="sxt">개별인정 받은 곳<a data-go="mat" data-q="${esc(A.base || q)}">자세히</a></div>${indCo.slice(0, 5).map(x => `<div class="sxl"><span>${esc(x.co)}</span><span>제${esc(x.no)}호${x.dt ? " · " + esc(String(x.dt).slice(0, 4)) : ""}</span></div>${indDet(x)}`).join("")}${indCo.length > 5 ? `<details class="upd"><summary>나머지 ${indCo.length - 5}곳</summary>${indCo.slice(5).map(x => `<div>${esc(x.co)} · 제${esc(x.no)}호 · ${esc(x.n)}</div>`).join("")}</details>` : ""}<div style="font-size:12px;color:var(--ink-3);margin-top:4px">개별인정 원료는 인정받은 업체(또는 그 업체에서 공급받는 곳)의 원료만 쓸 수 있어요</div></div>`);
   
-  ALT = { q, ours: A.ours || [], dom: null, imp: null };
+  const ALT = { q, ours: A.ours || [], dom: null, imp: null };
   const ours = A.ours || [], mats = new Set(ours.map(o => String(o.code))), openPo = PO.filter(r => mats.has(String(r.mat)) && r.d >= "2026-01-01" && r.open > 0);
   if (!OURM.length && RDB) { const L = rdbMatch(expand(q), q), cnt = new Map(); for (const r of L) if (r[12]) { const c = cnt.get(r[12]) || [0, 0]; c[0]++; if (r[1]) c[1]++; cnt.set(r[12], c); } const sups = [...cnt.keys()].sort((a, b) => cnt.get(b)[1] - cnt.get(a)[1] || cnt.get(b)[0] - cnt.get(a)[0]);   $("#sx-ours").innerHTML = `<div class="sxt">${TT("rdb_title", "원료DB")}<a data-go="mat" data-q="${esc(q)}">전체 보기</a></div>` + (L.length ? `<div class="sxl"><span>${L.length.toLocaleString()}건 · 공급사 ${sups.length}곳</span><span>${esc(RDB.asOf.slice(0, 10))}</span></div>` + sups.slice(0, 3).map(n => `<div class="sxl"><span>${rdbCo(n)}</span><span>${cnt.get(n)[0]}건${cnt.get(n)[1] ? " · SAP 등록" : ""}</span></div>`).join("") + (sups.length > 3 ? `<div class="sxl"><span style="color:var(--ink-3)">외 ${sups.length - 3}곳</span></div>` : "") : `<div class="none">원료DB에 없는 원료예요</div>`); } else
   $("#sx-ours").innerHTML = `<div class="sxt">우리 자재${PO.length ? " · 발주" : ""}<a data-go="mat" data-sub="ours" data-q="${esc(q)}">전체 보기</a></div>` + (ours.length ? ours.slice(0, 3).map(o => `<div class="sxl"><span>${esc(o.name)}</span><span>${o.imp ? "수입" : "내자"} ${esc(o.code)}</span></div>`).join("") + (ours.length > 3 ? `<div class="sxl"><span style="color:var(--ink-3)">외 ${ours.length - 3}종</span></div>` : "") +  (PO.length ? `<div class="sxl" style="margin-top:4px"><span>진행 중 발주</span><span>${openPo.length ? `있음 · ${esc(vname(openPo[0].v || ""))}` : "없음"}</span></div>` : "") : `<div class="none">우리 자재에 없는 원료예요 — 신규 원료</div>`);
@@ -811,7 +836,7 @@ async function vCard(v, q) {
   
   loadForec().then(() => loadImh(() => { if (!IMHN) IMHN = IMHR.map(r => ({ a: norm(`${r.itm}|${r.ko}|${r.en}|${r.raw}`), b: norm(`${r.mc}|${r.xc}|${r.mf}|${r.im}`) }));
     const G = new Map(); for (let i = 0; i < IMHR.length; i++) if (IMHR[i].rw && hitAny(IMHN[i].a, T)) { const r = IMHR[i], k = r.mf + "|" + r.im, g = G.get(k); if (!g || r.dt > g.dt) G.set(k, r); }
-    const gs = [...G.values()].sort((a, b) => String(b.dt).localeCompare(String(a.dt))); ALT.imp = gs; renderAlt();
+    const gs = [...G.values()].sort((a, b) => String(b.dt).localeCompare(String(a.dt))); ALT.imp = gs; renderAlt(ALT, $("#sx-alt"));
     if ($("#sx-imp")) $("#sx-imp").innerHTML = `<div class="sxt">수입 실적 (해외 제조사 → 수입사)<a data-go="imp" data-q="${esc(q)}">전체 보기</a></div>` + (gs.length ? gs.slice(0, 4).map(r => `<div class="sxl"><span><b>${esc(r.mf)}</b>${foreTag(r.mf)} (${esc(r.mc)}) → ${esc(r.im)}</span><span>${fmtDate(r.dt)}</span></div>`).join("") : `<div class="none">최근 수입 실적 없음</div>`); }));
   
   loadProd(() => { if (!PRODN) PRODN = PRODR.map(r => ({ raw: norm(r.raw), n: norm(r.n), co: norm(r.co) }));
@@ -822,7 +847,7 @@ async function vCard(v, q) {
     const TK = T.some(t => /[가-힣]/.test(t)) ? T.filter(t => /[가-힣]/.test(t)) : T; 
     const fq = formOf(q), G = new Map(); for (let i = 0; i < DOMMK.length; i++) if (hitAny(DOMMK.N[i], TK)) { const x = DOMMK[i], co = DOMIDX.cos[x[1]], fr = formRank(fq, x[0]), g = G.get(co) || { co, n: x[0], dt: "", live: false, fr: 9 }; if (fr < g.fr || (fr === g.fr && x[2] > g.dt)) { g.dt = x[2]; g.n = x[0]; g.fr = fr; } if (!x[4]) g.live = true; G.set(co, g); }
     const gs = [...G.values()].sort((a, b) => (a.fr - b.fr) || (b.live - a.live) || b.dt.localeCompare(a.dt));
-    ALT.dom = gs; renderAlt();
+    ALT.dom = gs; renderAlt(ALT, $("#sx-alt"));
     if ($("#sx-dom")) $("#sx-dom").innerHTML = `<div class="sxt">국내 제조업체<a data-go="dom" data-q="${esc(q)}">전체 보기</a></div>` + (gs.length ? [...gs].sort((a, b) => isOurSup(b.co) - isOurSup(a.co)).slice(0, 4).map(g => `<div class="sxl"><span><b>${coN(g.co, esc(g.co))}</b> ${esc(g.n)}${coLine(g.co)}</span><span>${fmtDate(g.dt)}</span></div>`).join("") : `<div class="none">원료로 보고한 국내 업체 없음${DOMIDX.partial ? ` (자료 받는 중 · ${domProgT()})` : ""}</div>`);
   } else if ($("#sx-dom")) $("#sx-dom").innerHTML = `<div class="sxt">국내 제조업체</div><div class="none">국내식품 자료 받는 중</div>`;
 }
@@ -1165,6 +1190,7 @@ let NUTRAW = null; const nutRaw = (q0, st0) => { if (!NUTRAW) { NUTRAW = new Map
 const TREEN = new Set(["석류", "감", "귤", "잣", "매실", "모과", "비파", "은행", "유자", "올리브", "커피", "앵도", "다래", "산딸", "월귤", "정향", "초피", "헛개", "오갈피", "능금", "고욤", "들쭉", "개암", "느릅", "비자", "차", "바오밥", "동백"].map(norm));
 const SFX1 = ["추출분말", "추출물", "추출액", "농축분말", "농축액", "농축물", "분말", "파우더", "가루", "엑기스", "오일", "즙", "가수분해물", "발효물", "건조물"].map(norm);
 const bare1 = t => { let s = t, o = ""; for (let i = 0; i < 3; i++) { const f = SFX1.find(x => s.endsWith(x) && s.length > x.length); if (!f) break; s = s.slice(0, -f.length); o = s; } return o.length === 1 ? o : ""; };
+const indKC = new Map(), indKey = n => { n = String(n || ""); let k = indKC.get(n); if (k === undefined) { k = norm(indName(n).replace(/[®™Ⓡⓡ]|TM\b/g, "")); indKC.set(n, k); } return k; };
 function analyzeMat0(q) {
   const qs = expand(q), key = r => [r.name, r.aliases, r.latin].map(dash).join("|");
   
@@ -1177,7 +1203,7 @@ function analyzeMat0(q) {
   const L = Object.fromEntries(anyEx ? L0 : LISTDEF.map(d => [d.id, M.filter(r => d.pred(r) && lhit(r))]));
   const st0 = norm(stemOf(q)), g3a = ITEMS.filter(x => matchW(qs, x.name)), g3e = g3a.filter(x => mwOf(x.name).toks.some(k => k === q0 || k === st0)), fng = g3a.length ? null : fngOf([q0, st0, ...qs]);
   const rwn = g3a.length || fng ? null : nutRaw(q0, st0);
-  const g3 = rwn ? ITEMS.filter(x => rwn.includes(x.code)) : fng ? ITEMS.filter(x => fng.includes(x.code)) : g3e.length ? g3e : g3a, ind = INDIV.filter(r => matchW(qs, r.n)), add = ADD.items.filter(r => matchW(qs, r.n));
+  const g3 = rwn ? ITEMS.filter(x => rwn.includes(x.code)) : fng ? ITEMS.filter(x => fng.includes(x.code)) : g3e.length ? g3e : g3a, ik = indKey(q), ind = INDIV.filter(r => matchW(qs, r.n) || (ik.length > 1 && indKey(r.n) === ik)), add = ADD.items.filter(r => matchW(qs, r.n));
   const pe = PEST.filter(r => matchW(qs, r.food));
   const food0 = L.a1.length ? ["ok", "circle-check", "식품원료 등재", "식품공전 [별표 1] 식품에 사용할 수 있는 원료"] : L.a2.length ? ["warn", "alert-circle", "제한적 사용 원료", "식품공전 [별표 2] — 사용부위·사용조건 확인"] : L.a3.length ? ["ok", "circle-check", "식품원료 등재", "식품공전 [별표 3] 한시적 기준 전환 원료"] : add.length ? ["info", "flask", "식품첨가물 품목", "식품원료 목록 미등재 · 식품첨가물공전 품목"] : FOODTYPE.test(norm(qs[0] || "")) ? ["ok", "bowl", "식품 (식품유형)", "당류·소금·유가공품 등 식품 자체 — 원료 목록 대상 아님, 식품공전 식품유형 기준"] : (g3.length || ind.length) ? ["mute", "circle-minus", "식품원료 목록에 없음", "건강기능식품 원료로만 등재 — 일반식품 원료 사용은 별도 확인"] : ["mute", "circle-minus", "목록 미등재", "식품공전 [별표 1~3]에 없음 — 원칙적으로 식품원료 사용 불가"];
    
@@ -1897,7 +1923,7 @@ const penTag = co => { const p = coPen(co); return p ? ` <span class="tag red" t
 const foreTag = mf => { if (!FOREC || !mf) return ""; const k = String(mf).toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\b(co|ltd|inc|llc|corp|corporation|company|limited|gmbh|sa|srl|pvt|the)\b/g, " ").replace(/\s+/g, " ").trim().split(" ").slice(0, 2).join(" "); if (k.length < 6) return ""; const c = FOREC.L.filter(x => x.includes(k)).length; return c ? ` <span class="tag amber" title="해외 위해식품 회수정보에 이 회사 이름이 나와요">해외 회수 ${c}건</span>` : ""; };
 
 let ALT = {};
-function renderAlt() { const box = $("#sx-alt"); if (!box || !ALT.dom || !ALT.imp) return; const ended = ALT.ours.filter(o => o.end); if (!ended.length) return;
+function renderAlt(ALT, box) { if (!box || !ALT.dom || !ALT.imp) return; const ended = ALT.ours.filter(o => o.end); if (!ended.length) return;
   const L = [...ALT.dom.map(g => ({ k: "국내", name: g.co, sub: g.n, dt: g.dt, our: isOurSup(g.co) })), ...ALT.imp.map(r => ({ k: "해외", name: r.mf, sub: `${r.mc} → ${r.im}`, dt: r.dt, our: isOurSup(r.im) || isOurSup(r.mf) }))].sort((a, b) => (b.our - a.our) || String(b.dt).localeCompare(String(a.dt)));
   box.style.display = ""; box.style.borderColor = "var(--amber)";
   box.innerHTML = `<div class="sxt">${ic("replace")}단종 자재 대체 공급처 · 단종 ${ended.length}종 (${esc(ended.slice(0, 2).map(o => o.name).join(", "))}${ended.length > 2 ? " 외" : ""})</div>` + (L.length ? L.slice(0, 8).map(x => `<div class="sxl"><span><span class="tag">${x.k}</span> <b>${esc(x.name)}</b>${x.our ? ` <span class="tag green">거래 업체</span>` : ""} <span style="color:var(--ink-3)">${esc(x.sub)}</span>${x.k === "국내" ? coLine(x.name) : ""}</span><span>${fmtDate(x.dt)}</span></div>`).join("") : `<div class="none">같은 원료를 만드는 국내 업체·수입 실적이 없어요</div>`); }
