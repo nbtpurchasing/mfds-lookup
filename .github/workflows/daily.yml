@@ -1,7 +1,7 @@
 # 매일 04:17(한국 시각, GitHub 사정으로 몇 시간 늦을 수 있음) 공공 자료를 받아 웹사이트를 새로 만든다. PC가 꺼져 있어도 돈다.
 #  - API 키는 저장소 Secrets(FOODSAFETY_KEY, DATA_GO_KR_KEY)에만 있고, 화면·기록에 나오지 않는다
 #  - 받아 둔 원본 자료는 'data' 가지에 보관(다음 날 바뀐 것만 받으려고)
-#  - 미국·호주 원료 기준은 새벽 회차에 각 나라 정부 목록에서 받고, 중국은 PC가 받아 넘긴다
+#  - 미국·호주·EU 원료 기준은 새벽 회차에 각 나라 정부 목록에서 받고, 중국은 PC가 받아 넘긴다
 #  - 법제처(공전·고시)는 등록된 PC IP에서만 열려서 여기서는 받지 않는다
 name: daily-refresh
 on:
@@ -81,7 +81,7 @@ jobs:
           if (-not $light) { $steps += ,@("수입신고(바뀐 날만)", "../../tools/import_months.js", "run", "..", "150", "--max-min", "60", "--used", "3000") }
           else { $steps += ,@("수입신고(최근 7일)", "../../tools/import_months.js", "recent", "..", "30", "7") }
           # 중국 사이트는 GitHub에서 안 열려서 PC가 받아 law 가지로 넘긴 것을 씀(prepare의 pc_import.js)
-          if (-not $light) { $steps += ,@("미국·호주 원료 기준", "../../tools/abroad.js", "fetch", "..", "us,au") }
+          if (-not $light) { $steps += ,@("미국·호주·EU 원료 기준", "../../tools/abroad.js", "fetch", "..", "us,au,eu") }
           function Run-Step($s) {
             Write-Host "::group::$($s[0])"
             $script:tail = @()

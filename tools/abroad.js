@@ -1,5 +1,5 @@
-// 미국·호주·중국 정부가 공개한 허용 목록을 통째로 받아 '해외.js'(원료별 나라 기준)를 만든다
-//   node abroad.js fetch <엔진 폴더> [us,au,cn 중 일부]   : 받아서 데이터/해외기준/{us,au,cn}.json (나라별로 실패하면 그 나라만 전에 받은 것 유지)
+// 미국·호주·중국·EU 정부가 공개한 허용 목록을 통째로 받아 '해외.js'(원료별 나라 기준)를 만든다
+//   node abroad.js fetch <엔진 폴더> [us,au,cn,eu 중 일부]   : 받아서 데이터/해외기준/{us,au,cn,eu}.json (나라별로 실패하면 그 나라만 전에 받은 것 유지)
 //   node abroad.js build <엔진 폴더> <검색데이터 폴더>
 // 처음에는 tools/abroad_seed 에 넣어 둔 것을 씀
 const fs = require("fs"), path = require("path");
@@ -50,11 +50,23 @@ async function cn(old) {
   const foodmed = li("丁香、"), health = li("人参、"), ban = li("八角莲、"); need(foodmed.length, 80, "식품 겸 약재"); need(health.length, 100, "건기식 원료"); need(ban.length, 50, "건기식 금지");
   return { add, foodmed, health, ban, nov: (old && old.nov) || [] }; // 신식품원료 목록은 PDF라 처음에 뽑아 둔 것을 씀
 }
-const F = { us, au, cn };
+/* EU 신소재 식품 상태 목록: 이름·이명·영문명·부위별 상태만 뽑음(담당자 이름이나 내부 메모는 쓰지 않음) */
+async function eu() {
+  const j = JSON.parse(await get("https://ec.europa.eu/food/food-feed-portal/backend/api/policy-items?foodDomain=nf&authorisationType=nfc_auth")), nf = [];
+  const all = (n, id, o = []) => { if (n.valueIdentifier === id) o.push(n); for (const c of n.childrenValues || []) all(c, id, o); return o; }, one = s => txt(String(s || "")).replace(/\s+/g, " ").trim();
+  for (const x of j) {
+    const val = id => all(x, id).map(n => n.value).filter(Boolean); if (!val("policyItemStatus").includes("PUBLISHED")) continue;
+    const st = all(x, "NFCatalogItemStatus").map(n => [one((all(n, "NFCItemPart")[0] || {}).value), String((all(n, "NFCStatusCode")[0] || {}).value || "")]).filter(r => r[1] && r[1] !== "null"); if (!st.length) continue;
+    const en = val("commonNames").map(one).filter(s => /\(EN\)|^EN\s*:/.test(s)).flatMap(s => s.replace(/\([A-Z]{2}\)|^EN\s*:/g, "").split(/[,;/]/)).map(s => s.trim()).filter(Boolean);
+    nf.push([one(val("identifyingName")[0]), val("synonyms").map(one).join("; "), [...new Set(en)], st, one(val("description")[0]).slice(0, 400)]);
+  }
+  need(nf.length, 800, "EU 신소재 식품 목록"); return { nf };
+}
+const F = { us, au, cn, eu };
 const load = k => { for (const p of [path.join(D, k + ".json"), path.join(SEED, k + ".json")]) if (fs.existsSync(p)) return JSON.parse(fs.readFileSync(p, "utf8")); return null; };
 async function doFetch() {
   fs.mkdirSync(D, { recursive: true }); let bad = 0;
-  await Promise.all((arg ? arg.split(",") : ["us", "au", "cn"]).map(async k => {
+  await Promise.all((arg ? arg.split(",") : ["us", "au", "cn", "eu"]).map(async k => {
     const old = load(k);
     try { const v = await F[k](old); const n = Object.values(v).filter(Array.isArray).map(a => a.length); const on = old ? Object.values(old).filter(Array.isArray).map(a => a.length) : [];
       if (old && n.some((x, i) => x < (on[i] || 0) * 0.9)) throw new Error(`갑자기 많이 줄어듦 (${on} → ${n})`);
@@ -64,7 +76,7 @@ async function doFetch() {
   process.exitCode = bad ? 1 : 0;
 }
 function build() {
-  const u = load("us"), a = load("au"), c = load("cn"); if (!u || !a || !c) throw new Error("해외기준 자료 없음");
+  const u = load("us"), a = load("au"), c = load("cn"), e = load("eu"); if (!u || !a || !c || !e) throw new Error("해외기준 자료 없음");
   const M = require("./abroad_cn_map.js"), hit = (L, m) => L.find(x => x.replace(/[（(].*$/, "").replace(/\s/g, "") === m.cn.replace(/[（(].*$/, "")), rows = [];
   for (const [k, L] of [["f", c.foodmed], ["h", c.health], ["b", c.ban]]) { const mp = M[{ f: "foodmed", h: "health", b: "ban" }[k]]; for (const m of mp) if (hit(L, m)) rows.push([k, hit(L, m), m.lat, m.ko, m.en, ""]); }
   // 2002년 뒤에 더해진 식품 겸 약재(자동 아님): 2024년 4종은 정부 해설 원문, 2023년 9종·2019년 6종은 언론 보도로 확인
@@ -74,7 +86,7 @@ function build() {
     ["党参", ["Codonopsis pilosula"], ["당삼", "만삼"], N23, G23], ["肉苁蓉", ["Cistanche deserticola"], ["육종용"], N23, G23], ["铁皮石斛", ["Dendrobium officinale"], ["철피석곡"], N23, G23], ["西洋参", ["Panax quinquefolium", "Panax quinquefolius"], ["서양삼"], N23, G23], ["黄芪", ["Astragalus membranaceus"], ["황기"], N23, G23], ["灵芝", ["Ganoderma lucidum"], ["영지", "영지버섯"], N23, G23], ["山茱萸", ["Cornus officinalis"], ["산수유"], N23, G23], ["天麻", ["Gastrodia elata"], ["천마"], N23, G23], ["杜仲叶", ["Eucommia ulmoides"], ["두충잎"], N23 + " · 잎만", G23],
     ["当归", ["Angelica sinensis"], ["중국당귀"], N19, G19], ["山柰", ["Kaempferia galanga"], ["산내"], N19, G19], ["西红花", ["Crocus sativus"], ["사프란"], N19, G19], ["草果", ["Amomum tsao-ko", "Amomum tsaoko"], ["초과"], N19, G19], ["姜黄", ["Curcuma longa"], ["강황"], N19, G19], ["荜茇", ["Piper longum"], ["필발"], N19, G19]]) rows.push(["f", cn, lat, ko, [], n, u]);
   const ns = s => s.replace(/\s/g, ""); for (const m of M.nov) { const r = c.nov.find(x => ns(x[1]).startsWith(ns(m.cn))); if (r) rows.push(["n", m.cn, m.lat, m.ko, m.en, r[0]]); }
-  const o = { at: { us: u.at, au: a.at, cn: c.at }, us: u.sub, gras: u.gras, au: { id: a.id, name: a.name, idx: a.idx }, med: a.med, add: a.add, bad: a.bad, nov: a.nov, cna: c.add, cn: rows };
-  fs.writeFileSync(path.join(arg, "해외.js"), `window.ABR=${JSON.stringify(o)};\n`); console.log(`해외.js: 미국 ${o.us.length}+${o.gras.length} · 호주 ${o.med.length}+${o.add.length}+${o.nov.length}, 금지식물 ${o.bad.length} · 중국 ${o.cna.length}+${rows.length} (이름표 없는 중국 원료 ${c.foodmed.length + c.health.length + c.ban.length + c.nov.length - rows.length})`);
+  const o = { at: { us: u.at, au: a.at, cn: c.at, eu: e.at }, eu: e.nf, us: u.sub, gras: u.gras, au: { id: a.id, name: a.name, idx: a.idx }, med: a.med, add: a.add, bad: a.bad, nov: a.nov, cna: c.add, cn: rows };
+  fs.writeFileSync(path.join(arg, "해외.js"), `window.ABR=${JSON.stringify(o)};\n`); console.log(`해외.js: EU ${o.eu.length} · 미국 ${o.us.length}+${o.gras.length} · 호주 ${o.med.length}+${o.add.length}+${o.nov.length}, 금지식물 ${o.bad.length} · 중국 ${o.cna.length}+${rows.length} (이름표 없는 중국 원료 ${c.foodmed.length + c.health.length + c.ban.length + c.nov.length - rows.length})`);
 }
 if (mode === "fetch") doFetch(); else if (mode === "build") build(); else { console.error("사용법 확인"); process.exit(1); }
