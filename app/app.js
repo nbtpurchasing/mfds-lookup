@@ -2161,7 +2161,7 @@ function vLaw(v, q, sub) {
 
 const fromHash = () => { const hp = location.hash.slice(1).split("/").map(s => { try { return decodeURIComponent(s); } catch (e) { return s; } }); if (hp[0] && /^[a-z]+$/.test(hp[0])) { try { go(hp[0], hp[1] || "", hp[2] || ""); return true; } catch (e) {} } return false; };
 window.addEventListener("hashchange", () => { go.fromHist = true; const st = history.state || {}; go.restoreY = st.y || 0; go.restoreVS = st.vs || null; go.depth = st.d !== undefined ? st.d : Math.max(0, (go.depth || 0) - 1); const cur = "#" + [route.m, route.q, route.sub].map(s => encodeURIComponent(s || "")).join("/").replace(/\/+$/, ""); if (location.hash !== cur) fromHash(); });
-if (!fromHash()) { try { const r = JSON.parse(store.get("pg_route") || "null"); if (r && r.m && r.m !== "home") go(r.m, r.q || "", r.sub || ""); else go("home"); } catch (e) { go("home"); } }
+if (!fromHash()) go("home");  
 
 (() => {
    
