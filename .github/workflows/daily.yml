@@ -82,6 +82,8 @@ jobs:
           else { $steps += ,@("수입신고(최근 7일)", "../../tools/import_months.js", "recent", "..", "30", "7") }
           # 중국 사이트는 GitHub에서 안 열려서 PC가 받아 law 가지로 넘긴 것을 씀(prepare의 pc_import.js)
           if (-not $light) { $steps += ,@("미국·호주·EU·대만·영국 원료 기준", "../../tools/abroad.js", "fetch", "..", "us,au,eu,tw,uk") }
+          # 캐나다: 허가 제품 목록 전체를 받아 새로 허가·수정된 제품만 원료를 다시 받음(1~2분). 한 달에 한 번 canada.yml이 전부 다시 맞춤
+          $steps += ,@("캐나다 허가 제품 원료", "../../tools/ca_fetch.js", "daily", "../데이터/해외기준", "../../tools/abroad_seed/ca_base.json.gz")
           # 나라별 법규 원문이 바뀌었는지, 화면에 적은 인용문이 원문에 그대로 있는지 매일 확인
           $env:PATH += ";C:\Program Files\Git\mingw64\bin"
           if (-not $light) { $steps += ,@("나라별 법규 원문 확인", "../../tools/law_watch.js", "check", "../데이터/해외기준/법규_gh.json") }
