@@ -65,7 +65,8 @@ jobs:
         working-directory: repo/engine/엔진
         run: |
           $fail = 0
-          $light = "${{ github.event.schedule }}" -like "47 *"
+          # 코드를 고쳐 올렸을 때도 가볍게 돌려 빨리 반영하고, 옛 자료 맞추기는 새벽에 함
+          $light = ("${{ github.event.schedule }}" -like "47 *") -or ("${{ github.event_name }}" -eq "push")
           # 같은 키를 PC도 쓰므로 GitHub 몫을 하루 6,000번까지로 줄임(3,000번 쓴 것으로 시작)
           $steps = @(
             @("건기식 품목제조신고·회수·업체", "fetch_foodsafety.js", "--only-c003"),
@@ -76,10 +77,10 @@ jobs:
             @("국내식품 품목제조 변경분", "fetch_domestic_food.js", "--daily")
           )
           if ((Get-Date).ToUniversalTime().AddHours(9).DayOfWeek -eq "Monday") { $steps += ,@("건기식 기준규격·인정현황 등", "fetch_foodsafety.js") }
-          # 정부 서버가 느린 날이 있어 맨 뒤에서, 시간 제한을 두고 받음(새벽에는 전부 맞추기 150분, 낮에는 최근 7일만 30분)
+          # 정부 서버가 느린 날이 있어 맨 뒤에서, 시간 제한을 두고 받음(새벽에는 최근 14일부터 받고 옛 자료 확인까지 100분, 낮에는 최근 7일만 30분)
           node ../../tools/import_months.js seed ..
-          if (-not $light) { $steps += ,@("수입신고(바뀐 날만)", "../../tools/import_months.js", "run", "..", "150", "--max-min", "60", "--used", "3000") }
-          else { $steps += ,@("수입신고(최근 7일)", "../../tools/import_months.js", "recent", "..", "30", "7") }
+          if (-not $light) { $steps += ,@("수입신고(최근 14일 + 옛 자료 확인)", "../../tools/import_months.js", "sync", "..", "100", "14", "all") }
+          else { $steps += ,@("수입신고(최근 7일)", "../../tools/import_months.js", "sync", "..", "30", "7") }
           # 중국 사이트는 GitHub에서 안 열려서 PC가 받아 law 가지로 넘긴 것을 씀(prepare의 pc_import.js)
           if (-not $light) { $steps += ,@("미국·호주·EU·대만·영국 원료 기준", "../../tools/abroad.js", "fetch", "..", "us,au,eu,tw,uk") }
           # 캐나다: 허가 제품 목록 전체를 받아 새로 허가·수정된 제품만 원료를 다시 받음(1~2분). 한 달에 한 번 canada.yml이 전부 다시 맞춤

@@ -1,9 +1,8 @@
 // 수입신고: 달별로 새로 받은 자료 + 아직 못 받은 달은 예전 묶음 자료로 채워 한 벌로 만든다
 //   node import_months.js seed <엔진 폴더>              : 없는 달을 예전 묶음에서 채움 (다음 받기 때 식약처 건수와 맞춰 다른 날만 다시 받음)
 //   node import_months.js use  <엔진 폴더>              : 모든 달이 있으면 화면 자료가 달별 자료를 쓰게 함
-//   node import_months.js run  <엔진 폴더> <분> [받기 인자…] : 새벽용. 옛 자료까지 식약처와 맞춤. 시간 제한을 둬 정부 서버가 느린 날 전체 갱신이 막히지 않게
-//   node import_months.js recent <엔진 폴더> <분> [날수]  : 낮용. 최근 며칠(기본 7일)만 다시 받음
-const fs = require("fs"), path = require("path"), zlib = require("zlib"), { spawn } = require("child_process");
+//   node import_months.js sync <엔진 폴더> <분> <날수> [all] : 최근 며칠과 전에 못 받은 날을 먼저 받음. all(새벽)이면 옛 달까지 견줘 식약처와 다른 날을 다시 받음
+const fs = require("fs"), path = require("path"), zlib = require("zlib");
 const [, , mode, E, lim, ...rest] = process.argv;
 const D = path.join(E, "데이터", "수입신고_월별"), B = path.join(E, "데이터", "수입신고"), SF = path.join(D, "_상태.json");
 const read = () => fs.existsSync(SF) ? JSON.parse(fs.readFileSync(SF, "utf8")) : {};
@@ -23,38 +22,65 @@ if (mode === "seed") {
   if (have.length < all.length - 1) { console.log(`수입신고: ${have.length}/${all.length}개월뿐이라 예전 묶음 사용`); process.exit(0); }
   const sum = have.reduce((s, k) => s + st.m[k].n, 0); if (sum < (st.total || 0) * 0.98) { console.log(`수입신고: ${sum}/${st.total}건으로 모자라 예전 묶음 사용`); process.exit(0); }
   st.complete = true; save(st); console.log(`수입신고: 달별 자료 ${sum.toLocaleString()}건 사용 · 식약처 전체 ${(st.total || 0).toLocaleString()}건`);
-} else if (mode === "run") {
-  const t0 = Date.now(), p = spawn(process.execPath, [path.join(E, "엔진", "fetch_import_month.js"), ...rest], { stdio: "inherit" }); let cut = false;
-  const tm = setTimeout(() => { cut = true; p.kill(); }, +lim * 60e3);
-  p.on("exit", code => { clearTimeout(tm); const st = read();
-    if (cut) { st.calls = Math.min(9000, (st.calls || 0) + Math.round((Date.now() - t0) / 1000)); save(st); console.log(`::warning::수입신고: 정부 서버가 느려 ${lim}분에서 멈춤, 받은 데까지 쓰고 다음에 이어 받음`); process.exit(0); }
-    if (!code) { st.same = !!st.complete; save(st); }
-    process.exit(code || 0); });
-} else if (mode === "recent") {
+} else if (mode === "sync") {
   const { classifyPage: classify } = require(path.resolve(E, "엔진", "fetch_import_history.js"));
   const k0 = JSON.parse(fs.readFileSync(path.join(E, "엔진", "api_keys.json"), "utf8")).data_go_kr, KEY = /%/.test(k0) ? k0 : encodeURIComponent(k0);
-  const U = `http://apis.data.go.kr/1471000/IprtFoodPrdtKoreanLabelingText/getIprtFoodPrdtKoreanLabelingText?serviceKey=${KEY}&type=json`, PER = 500, END = Date.now() + +lim * 60e3, N = +rest[0] || 7;
+  const U = `http://apis.data.go.kr/1471000/IprtFoodPrdtKoreanLabelingText/getIprtFoodPrdtKoreanLabelingText?serviceKey=${KEY}&type=json`, N = +rest[0] || 7, ALL = rest[1] === "all", T0 = Date.now(), END = T0 + +lim * 60e3, PAR = 4;
   const kst = ms => new Date(ms + 9 * 3600e3).toISOString().slice(0, 10), t = s => String(s == null ? "" : s).trim().replace(/\s+/g, " "), st = read(); st.m = st.m || {};
   if (st.day !== kst(Date.now())) { st.day = kst(Date.now()); st.calls = 0; } st.calls = Math.max(st.calls || 0, 3000); // 같은 키를 PC도 써서 3,000번은 남겨 둠
+  const why = {}, note = w => { why[w] = (why[w] || 0) + 1; };
   // fetch_import_month.js 의 row 와 같은 모양이어야 함
   const row = r => { const rk = classify(r), d0 = t(r.DCL_PRDUCT_SE_CD_NM); return { dcl: d0, k: rk || (d0 === "건강기능식품" ? "건기식" : d0 === "식품첨가물" ? "첨가물" : /기구|용기|포장/.test(d0) ? "기구·용기" : "일반식품"), rw: rk ? 1 : 0, dt: t(r.PROCS_DTM), exp: t(r.EXPIRDE_DTM), itm: t(r.ITM_NM), ko: t(r.PRDUCT_KOREAN_NM), en: t(r.PRDUCT_NM), mc: t(r.MNF_NTNCD_NM), xc: t(r.XPORT_NTNCD_NM), mf: t(r.OVSMNFST_NM), im: t(r.BSN_OFC_NAME), raw: rk ? t(r.IRDNT_NM).slice(0, 300) : "" }; };
-  const call = async q => { for (let i = 0; i < 3 && Date.now() < END && st.calls < 9000; i++) { st.calls++; try { const j = await (await fetch(U + q, { signal: AbortSignal.timeout(60000) })).json(); if (j && j.body && j.body.totalCount != null) return j.body; } catch (_) {} await new Promise(r => setTimeout(r, 2000 * (i + 1))); } return null; };
+  const call = async (q, tries = 4) => { for (let i = 0; i < tries && Date.now() < END; i++) { if (st.calls >= 9000) { note("오늘 호출 한도"); return null; } st.calls++; try { const r = await fetch(U + q, { signal: AbortSignal.timeout(60000) }), x = await r.text(); let j = null; try { j = JSON.parse(x); } catch (_) {} if (j && j.body && j.body.totalCount != null) return j.body; note("서버 답 이상 " + r.status); } catch (e) { note(e.name === "TimeoutError" ? "60초 안에 답 없음" : "연결 실패 " + ((e.cause && e.cause.code) || e.name)); } await new Promise(r => setTimeout(r, 3000 * (i + 1))); } return null; };
+  const each = (L, par, f) => { let i = 0; return Promise.all(Array.from({ length: par }, async () => { while (i < L.length && Date.now() < END) await f(L[i++]); })); };
+  const rng = (a, b) => `&procsDtmStart=${a}&procsDtmEnd=${b}`, last = ym => String(new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(4), 0)).getUTCDate()).padStart(2, "0");
+  const count = async (a, b) => { const x = await call(`&numOfRows=1&pageNo=1${rng(a, b)}`); return x ? x.totalCount : null; };
+  // 하루치(또는 한 달치)를 통째로 받아 바꿔 넣음. 건수가 딱 맞을 때만 바꾸고, 아니면 전에 받은 것을 그대로 둠
+  const day1 = async (day, PER, par, to = day) => {
+    const ym = day.slice(0, 6), first = await call(`&numOfRows=${PER}&pageNo=1${rng(day, to)}`); if (!first) return null;
+    const n = first.totalCount, P = [first.items || []], pg = Array.from({ length: Math.max(0, Math.ceil(n / PER) - 1) }, (_, i) => i + 2);
+    await each(pg, par, async p => { const x = await call(`&numOfRows=${PER}&pageNo=${p}${rng(day, to)}`); P[p - 1] = x ? x.items || [] : null; });
+    if (P.length < Math.ceil(n / PER) || Array.from(P).some(x => !x)) return null;
+    const L = P.flat().map(w => JSON.stringify(row(w.item || w))); const dt = l => { const i = l.indexOf('"dt":"'); return l.slice(i + 6, i + 14); }, inn = l => { const x = dt(l); return x >= day && x <= to; }; if (L.length !== n || !L.every(inn) || (n > PER && (await count(day, to)) !== n)) { note("받는 동안 건수가 바뀜"); return null; }
+    const was = zlib.gunzipSync(fs.readFileSync(mf(ym))).toString("utf8").split("\n").filter(l => l && inn(l)).length;
+    // 갑자기 30% 넘게 줄거나 0건이 되면 서버가 잘못 답한 것일 수 있어, 시간을 두고 두 번 더 세어 같을 때만 바꿈
+    if ((was >= 100 && n < was * 0.7) || (was && !n)) for (let i = 0; i < 2; i++) { await new Promise(r => setTimeout(r, 15000)); if ((await count(day, to)) !== n) { note("건수가 갑자기 줄어 확인 필요"); return null; } }
+    const old = zlib.gunzipSync(fs.readFileSync(mf(ym))).toString("utf8").split("\n").filter(Boolean), all = old.filter(l => !inn(l)).concat(L);
+    fs.writeFileSync(mf(ym) + ".tmp", zlib.gzipSync(all.join("\n") + (all.length ? "\n" : ""))); fs.renameSync(mf(ym) + ".tmp", mf(ym));
+    const m = st.m[ym]; m.d = {}; for (const l of all) { const x = dt(l).slice(6); m.d[x] = (m.d[x] || 0) + 1; } m.n = all.length; m.at = new Date().toISOString(); save(st); if (to !== day) { const a = old.slice().sort(), b = all.slice().sort(); return a.join() === b.join() ? 0 : 1; } return all.length - old.length;
+  };
+  const getDays = async L => { let left = L, add = 0; const done = new Set(); for (const [per, par, days] of [[500, 2, 3], [500, 2, 1], [200, 2, 1]]) { const bad = []; const go = left; await each(go, days, async d => { if (!st.m[d.slice(0, 6)] || !fs.existsSync(mf(d.slice(0, 6)))) { bad.push(d); return; } const r = await day1(d, per, par); if (r == null) bad.push(d); else { add += r; done.add(d); } }); left = go.filter(d => bad.includes(d) || !done.has(d)); if (!left.length) break; } return { left, add }; };
   (async () => {
-    let ok = 0, add = 0; const bad = [];
-    for (let i = 0; i < N; i++) {
-      const day = kst(Date.now() - i * 864e5).replace(/-/g, ""), ym = day.slice(0, 6), dd = day.slice(6), rng = `&procsDtmStart=${day}&procsDtmEnd=${day}`;
-      if (!st.m[ym] || !fs.existsSync(mf(ym))) { bad.push(day); continue; }
-      const first = await call(`&numOfRows=${PER}&pageNo=1${rng}`); if (!first) { bad.push(day); continue; }
-      const n = first.totalCount, pages = [first.items || []]; let next = 2; const last = Math.ceil(n / PER);
-      await Promise.all([0, 1, 2, 3].map(async () => { while (next <= last) { const p = next++, x = await call(`&numOfRows=${PER}&pageNo=${p}${rng}`); pages[p - 1] = x ? x.items || [] : null; } }));
-      const L = pages.includes(null) ? [] : pages.flat().map(w => JSON.stringify(row(w.item || w))); // 하나라도 못 받은 날은 전에 받은 것을 그대로 둠
-      if (pages.includes(null) || L.length !== n || !L.every(l => l.includes(`"dt":"${day}"`))) { bad.push(day); continue; }
-      const old = zlib.gunzipSync(fs.readFileSync(mf(ym))).toString("utf8").split("\n").filter(Boolean), keep = old.filter(l => !l.includes(`"dt":"${day}"`)), all = keep.concat(L);
-      fs.writeFileSync(mf(ym) + ".tmp", zlib.gzipSync(all.join("\n") + (all.length ? "\n" : ""))); fs.renameSync(mf(ym) + ".tmp", mf(ym));
-      const m = st.m[ym]; m.d = m.d || {}; if (L.length) m.d[dd] = L.length; else delete m.d[dd]; m.n = all.length; add += all.length - old.length; ok++; save(st);
+    // 전체 건수부터 이상하면(서버가 잘못 답하는 때) 아무것도 바꾸지 않음
+    const g0 = await call("&numOfRows=1&pageNo=1"), sum0 = Object.values(st.m).reduce((s, m) => s + m.n, 0);
+    if (!g0 || g0.totalCount < sum0 * 0.9) { save(st); console.log(`::warning::수입신고: 식약처 서버 답이 이상해(${g0 ? g0.totalCount + "건" : JSON.stringify(why)}) 전에 받은 것 유지`); return; }
+    // 1) 최근 며칠 + 전에 못 받은 날을 맨 먼저 받음. 못 받은 날은 적어 두고 받을 때까지 다음에 또 시도
+    const near = Array.from({ length: N }, (_, i) => kst(T0 - i * 864e5).replace(/-/g, "")), want = [...new Set([...near, ...(st.todo || [])])];
+    st.todo = want.slice(); save(st); const r = await getDays(want); st.todo = r.left; save(st);
+    console.log(`수입신고: ${want.length}일 중 ${want.length - r.left.length}일 받음 · ${r.add >= 0 ? "+" : ""}${r.add}건 · ${Math.round((Date.now() - T0) / 1000)}초`);
+    // 2) 새벽에는 옛 달까지 건수를 견줌. 최근 석 달은 날마다, 그 앞은 달마다. 건수가 다르면(식약처가 목록에서 내린 것 포함) 그날을 다시 받아 식약처와 똑같게 함
+    if (ALL) {
+      const ms = months().filter(k => st.m[k] && fs.existsSync(mf(k))).reverse(), today = kst(T0).replace(/-/g, ""), late = new Set(); let seen = 0, fixed = 0, up = 0, down = 0, fin = 0;
+      const have = d => (st.m[d.slice(0, 6)].d || {})[d.slice(6)] || 0, dayList = k => Array.from({ length: +last(k) }, (_, i) => k + String(i + 1).padStart(2, "0")).filter(d => d <= today && !near.includes(d));
+      // 세다가 시간이 끝나 하나도 못 고치는 일이 없게, 한 달씩 세고 다른 날을 바로 고침. 끝까지 맞춘 달만 chk를 적어 다음에는 못 한 달부터 함
+      const month1 = async (k, byDay) => {
+        if (!byDay) { const c = await count(k + "01", k + last(k)); if (c == null) return; seen++; if (c === st.m[k].n) { st.m[k].chk = new Date().toISOString(); fin++; return; } }
+        const diff = []; let miss = 0; const L = dayList(k); let asked = 0; await each(L, 2, async d => { asked++; const c = await count(d, d); if (c == null) { miss++; return; } seen++; if (c !== have(d)) diff.push([d, c > have(d)]); });
+        const lack = diff.filter(x => x[1]).map(x => x[0]); st.todo = [...new Set([...st.todo, ...lack])];
+        const g = await getDays(diff.map(x => x[0])); st.todo = st.todo.filter(d => !lack.includes(d) || g.left.includes(d)); g.left.forEach(d => late.add(d)); fixed += diff.length - g.left.length; if (g.add > 0) up += g.add; else down += g.add;
+        if (!g.left.length && !miss && asked === L.length) { st.m[k].chk = new Date().toISOString(); fin++; } save(st);
+      };
+      await each(ms.slice(0, 3), 3, k => month1(k, true));
+      await each(ms.slice(3).sort((a, b) => (st.m[a].chk || "").localeCompare(st.m[b].chk || "") || b.localeCompare(a)), 3, k => month1(k, false)); save(st);
+      console.log(`수입신고: 옛 자료 ${fin}/${ms.length}개월 맞춤 · 건수 ${seen}번 확인 · 다른 ${fixed}일 다시 받음(+${up} / ${down}건) · ${Math.round((Date.now() - T0) / 1000)}초`);
+      // 3) 건수는 같은데 내용만 고쳐진 것도 잡으려고, 오래 안 받은 달부터 하루 600번만큼 통째로 다시 받아 견줌
+      let room = 600, turn = 0, chg = 0; for (const k of ms.slice().sort((a, b) => (st.m[a].full || "").localeCompare(st.m[b].full || "") || b.localeCompare(a))) { const need = Math.ceil(st.m[k].n / 500) + 2; if (need > room || Date.now() > END - 5 * 60e3) break; room -= need; const r1 = await day1(k + "01", 500, PAR, k + last(k)); if (r1 != null) { turn++; chg += r1; st.m[k].full = new Date().toISOString(); save(st); } }
+      console.log(`수입신고: 옛 달 ${turn}개를 통째로 다시 받아 견줌 · 내용이 달라 고친 달 ${chg}개 · ${Math.round((Date.now() - T0) / 1000)}초`);
+      if (fin < ms.length) console.log(`::warning::수입신고: 옛 자료 ${ms.length}개월 중 ${ms.length - fin}개월은 다 못 맞춤(최근 자료는 먼저 받음), 다음에 이어서 함`);
     }
-    if (ok) st.at = new Date().toISOString(); save(st);
-    console.log(`수입신고: 최근 ${N}일 중 ${ok}일 받음 · ${add >= 0 ? "+" : ""}${add}건 · 오늘 호출 ${st.calls}(3,000번 쓴 것으로 시작)`);
-    if (bad.length) console.log(`::warning::수입신고: ${bad.join(", ")} 못 받음, 전에 받은 것 유지`);
-  })();
+    const x = await call("&numOfRows=1&pageNo=1"); if (x) st.total = x.totalCount;
+    st.sum = Object.values(st.m).reduce((s, m) => s + m.n, 0); if (!st.todo.length) st.at = new Date().toISOString(); save(st);
+    console.log(`수입신고: 보유 ${st.sum.toLocaleString()}건 / 식약처 ${(st.total || 0).toLocaleString()}건 · 오늘 호출 ${st.calls}(3,000번 쓴 것으로 시작)` + (Object.keys(why).length ? ` · 다시 시도한 이유 ${JSON.stringify(why)}` : ""));
+    if (st.todo.length) console.log(`::warning::수입신고: ${st.todo.slice().sort().reverse().slice(0, 15).join(", ")} 못 받음(${st.todo.length}일), 다음에 다시 받음 · 이유 ${JSON.stringify(why)}`);
+  })().catch(e => { console.error("수입신고 받기 실패:", e.message); process.exitCode = 1; });
 } else { console.error("사용법 확인"); process.exit(1); }
