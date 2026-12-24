@@ -11,6 +11,10 @@ for (const f of ["법규_pc.json", "새법규_pc.json", "해외기준_ca.json"])
   const s = path.join(law, "PC", f), d = path.join(eng, "데이터", "해외기준", f);
   if (fs.existsSync(s)) { fs.mkdirSync(path.dirname(d), { recursive: true }); fs.copyFileSync(s, d); console.log(f + ": PC 확인 기록 사용"); }
 }
+{ // 수입신고 최근 14일: PC에서 받은 날짜별 자료. import_months.js seed 가 더 새것만 넣음
+  const s = path.join(law, "PC", "수입신고_일별"), d = path.join(eng, "데이터", "수입신고_월별", "_pc");
+  if (fs.existsSync(s)) { fs.mkdirSync(d, { recursive: true }); const L = fs.readdirSync(s); for (const f of L) fs.copyFileSync(path.join(s, f), path.join(d, f)); console.log("수입신고: PC가 받은 " + L.length + "일 자료 준비"); }
+}
 const src = path.join(law, "PC", F), dst = path.join(eng, "데이터", F), read = p => JSON.parse(fs.readFileSync(p, "utf8"));
 if (!fs.existsSync(src)) { console.log("수입허용: PC 자료 없음, 보관된 것 사용"); process.exit(0); }
 const at = read(path.join(law, "PC", "받은시각.json")).at, tf = path.join(data, "_받은시각.json");
