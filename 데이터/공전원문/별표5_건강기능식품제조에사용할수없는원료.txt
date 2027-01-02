@@ -1,0 +1,117 @@
+[별표 5] 건강기능식품 제조에 사용할 수 없는 원료
+1. 식물성 원료
+
+| 원료명 | 학명 | 이명 |
+| 감수(甘遂) | Euphorbia kansui Liou ex Wang | 감택(甘澤), Euphorbiae kansui Radix |
+| 겔세민(Gelsemine) | Gelsemine sempervirens | - |
+| 견우자(牽牛子) | Pharbitis nil Choisy(나팔꽃), Pharbitis purpurea Voigt(둥근잎나팔꽃) | 흑축(黑丑), Pharbitidis Semen, Pharbitis Seed |
+| 관동(款冬) | Tussilago farfara Linné | 관동화(款冬花, Farfarae flos), Farfarae herba, Farfarae radix, Ass's foot, Bull's foot, Colt's foot, Coltsfoot, Coughwort, Farfara, Foal's wort, Fieldhove, Horse hoof, Horse-foot, Horse-shoe, Horsehoof |
+| 낙타봉(駱駝蓬) | Pregnum harmala Linné | - |
+| 다투라(Datura) | Datura stramonium Linné (독말풀), Datura metel Nees(흰독말풀), 기타 동속 근연식물 | 만타라엽(曼陀羅葉, Datura Leaf), Daturae Folium |
+| 대극(大戟) | Euphorbia pekinensis Ruprecht | 경대극(京大戟), Euphorbiae pekinensis Radix |
+| 대황(大黃) | Rheum palmatum Linné(장엽대황), Rheum tanguticum Maximowicz ex Balf. (탕구트대황), Rheum officinale Baillon(약용대황) | Rhubarb, Rhei Radix et Rhizoma |
+| 독미나리 | Conium maculatum | 독당근, Hemlock, Conium leaf and fruits |
+| 등황(藤黃) | Garcinia hanburyi Hooker f. (등황나무), 기타 동속 근연식물 | 옥황(玉黃), 월황(月黃), Gutti |
+| 디기탈리스 (Digitalis) | Digitalis purpurea Linné | 디기탈리스엽(洋地黃葉, Digitalis leaf), Digitalis folium |
+
+
+| 원료명 | 학명 | 이명 |
+| 마두령(馬兜鈴) | Aristolochia contorta Bunge (쥐방울), Aristolochia spp. | Aristolochiae fructus |
+| 마전자(馬錢子) | Strychnos nux-vomica Linné(마전자나무) | 호미카(Nux Vomica), Strychni Semen |
+| 마편초(馬鞭草) | Verbena officinalis Linné | 철마편(鐵馬鞭), 베르베날린(Verbenalin), Vervain |
+| 마황(麻黃) | Ephedra sinica Stapf(초마황, 草麻黃), Ephedra intermedia Schrenk et C.A.Meyer(중마황), Ephedra equisetina Bunge(목적마황) | Ephedra Herb, Ephedrae Herba, 마황근(麻黃根, Ephedrae Radix) |
+| 만년청 (萬年靑) | Rhodea japonica Roth | Lobelia |
+| 면마(綿馬) | Dryopteris crassirhizoma Nakai(관중) | 관중(貫衆, Aspidium, Male Fern), Crassirhizomae Rhizoma |
+| 목단피(牧丹皮) | Paeonia suffruticosa Andrews(모란) | Moutan Root Bark, Moutan Cortex |
+| 목방기(木防己) | Cocculus trilobus De Candole (댕댕이덩굴) | Cocculi radix |
+| 목통(木桶) | Akebia quinata Decaisne (으름덩굴) | 정옹(丁翁), 만년등(萬年藤), Akebia Stem, Akebia Caulis |
+| 반하(半夏) | Pinellia ternata Breitenbach | Pinellia Tuber |
+| 방기(防己) | Sinomenium acutum Rehder et Wilson | 청풍등(淸風藤), Sinomenium Stem and Rhizome, Sinomeni Caulis et Rhizoma |
+| 방풍(防風) | Saposhnikovia divaricata Schiskin | Saposhnikovia Root, Saposhnikoviae Radix |
+| 백굴채(白屈菜) | Chelidonium majus Linné(애기똥풀) | Chelidonii  Herba |
+| 백부자(白附子) | Aconitum koreanum Raymond | Aconiti Koreani Tuber |
+| 백선피(白鮮皮) | Dictamnus dasycarpus Turcz(백선) | 북선피(北鮮皮), Dictamni Cortex |
+| 베라트룸 (Veratrum) | Veratrum nigrum Linné var. ussuriense Loes. fil.(참여로), 기타 동속 근연식물 | 여로(藜蘆, White Hellebore), 여로두(藜蘆頭), Veratri Rhizoma et Radix |
+
+
+| 원료명 | 학명 | 이명 |
+| 벨라돈나 (Belladonna) | Atropa belladonna Linné | 벨라돈나근(Belladonna Root), Belladonnae Radix |
+| 보두(寶豆) | Strychnos ignatii Bergius (보두나무) | 여송과(呂宋果), Strychni Ignatii Semen |
+| 복수초(福壽草) | Adonis amurensis Regel et Radde(복수초) | Adonis |
+| 부자(附子) | Aconitum carmichaeli Debeaux(부자) | 정제부자(精製附子), 가공부자(加工附子), 천오(川烏, Aconite), 오두, Aconiti Tuber, Pulvis Aconiti Tuberis Purificatum, Oriental Aconite |
+| 빈랑자(檳榔子) | Areca catechu Linné (빈랑나무) | Areca Semen, 대복자(大腹子) |
+| 사리풀 (Henbane leaf) | Hyoscyamus niger Linné(사리풀) | 히요스엽(Hyoscyami Folium) |
+| 상륙(商陸) | Phytolacca esculenta Houttuyn(자리공), 기타 동속 근연식물 | 장불로(長不老), Phytolaccae Radix, Poke Root |
+| 석류피(石榴皮) | Punica granatum Linné(석류나무) | Granate Bark, Granati Cortex |
+| 세네키오 (Senecio) | Senecio aureus, Senecio cineraria, Senecio jacobaea, Senecio nemorensis fuchsii C. Gmelin | Golden ragwort, Dusty miller, Ragwort, Groundsel |
+| 스코폴리아 (Scopolia) | Scopolia japonica Maximowiczi(미치광이풀), 기타 동속 근연식물 | Scopoliae Rhizoma |
+| 스트로판투스 (Strophanthus) | Strophanthus kombe Oliver, 기타 동속 근연식물 | 스트로판티자, Strophanthi Semen, Strophanthus Seed |
+| 쓴쑥 (Wormwood) | Artemisia absinthium | wormwood, 향쑥 |
+| 앵속 (罌粟) | Papaver somniferum L. (양귀비) | Papaveris semen |
+| 얄라파(Jalapae) | Ipomoea purga Hayne | Jalapa Root, Jalapae Tuber |
+| 영란(鈴蘭) | Convallaria keiskei Miquel(은방울꽃) | Lily of Valley Herb, Convallariae Herba |
+| 요힘베(Yohimbe) | Pausinystalia yohimbe, Coryanthe yohimbe | Yohimbe bark |
+
+
+| 원료명 | 학명 | 이명 |
+| 운향풀(루타 그래베올랜스) | Ruta graveolens L.sspvulgaris Villkomm | Rue, Herb-of-Grace, Herbygrass, Ruta, Vinruta |
+| 원화(芫花) | Daphne genkwa Seibold et Zuccarini | Genkwa Flos |
+| 위령선(威靈仙) | Clematis mandshurica Maximowicz | Clematidis Radix, 으아리(Clematis mandshurica Ruprecht), 큰꽃으아리 (Clematis patens Morren & Decaisne), 참으아리(Clematis terniflora De Candole) |
+| 인도사목 (印度蛇木) | Rauwolfia serpentina Bentham 또는 기타 근연식물, 기타 동속 근연식물 | Rauwolfia Lindians Snake Root, Rauwolfia Radix, |
+| 저백피(樗白皮) | Ailanthus altissima Swingle(가중나무) | 저피(樗皮, Ailanthi radicis Cortex) |
+| 천남성(天南星) | Arisaema amurense Maximowicz(둥근잎천남성), Arisaema erubescens Schott(천남성), Arisaema heterophyllum Blume(두루미천남성) | Arisaematis Rhizoma, Arisaema Rhizome |
+| 천초근(茜草根) | Rubia akane Nakai (꼭두선), 기타 동속 근연식물 | 혈견수(血見愁), 활혈단(活血丹), 천초(茜草),  홍천근(紅茜根), Madder Root |
+| 청목향(靑木香) | Aristolochia contorta Bunge (쥐방울), Aristolochia spp. | Aristolochiae radix |
+| 초오(草烏) | Aconitum ciliare Decaisne(놋젓가락나물), 기타 동속 근연식물 | 오훼(烏喙), 계독(鷄毒), 토부자(土附子), Korean Aconite Root |
+| 채퍼랠 (Chaparral) | larrea tridentata | Chaparral, Greasewood, Cresote bush, Hediondilla |
+| 카바카바 (Kava kava) | Piper methysticum | - |
+| 카스카라사그라다 (Cascara sagrada) | Rhamnus purshiana De canddle | Cascara sagrade bark |
+| 카트 (Khat) | Catha edulis | qat, gat, chat, miraa |
+| 컴프리 (Comfrey) | Symphytum officinale | common comfrey, 코푸레, 감부리(甘富利), 캄프리, knitbone |
+
+
+| 원료명 | 학명 | 이명 |
+| 콜로신스 (Colocynth) | Citrullus colocynthis L. Schrader | Bitter Apple, Bitter Cucumber, Egusi, Vine of Sodom, Wild Gourd |
+| 콜키쿰 (Colchicum) | Colchicum authumnale | Colchicum corm |
+| 키나(Quina) | Cinchona succirubra Pavon et Klotzsch(키나나무), 기타 동속 근연식물 | 規邦皮, Cinchona Bark |
+| 탠지(Tansy) | Tanacetum vulgare L., Chrysanthemum vulgare L. Bernhardi | Tansy flower and herb |
+| 토근(吐根) | Cephaelis ipecacuanha A. Richard(리오토근), Cephaelis acuminata Karsten (카르타게나토근) | Ipecac, Ipecacuanhae Radix et Rhizoma |
+| 투보쿠라린 (Tubocurarine) | Chondrodendron tomentosum | Pareira |
+| 파두(巴豆) | Croton Tiglium Linné | Croton Seed, Croton Semen |
+| 팔각련(八角蓮) | Dysosma pleiantha (Hance) Woods. |  |
+| 해총(海葱) | Urginea scilla Steinheil | Squill, Scillae Bulbus |
+| 행인(杏仁) | Prunus armeniacaLinné var. ansu Maximowicz(살구나무), Prunus mandschurica Koehne var. glabra Nakai(개살구나무), Prunus sibrica Linné(시베리아살구), Prunus armeniaca Linné(아르메니아살구) | Apricot Kernel, Armeniacae Semen |
+| 황백(黃栢) | Phellodendron amurense Ruprecht(황백나무), Phellodendron chinense Schneider(향피수) | Phellodendri Cortex,   Phellodendron Bark |
+
+2. 동물성 원료
+
+| 원료명 | 비  고 |
+| 건조갑상선(Dried thyroid) |  |
+| 담즙·담낭(Bile & gall bladder) |  |
+| 맥각(麥角, Ergot) |  |
+| 반묘(斑猫, Blister beetle) | Cantharides, 칸타리스(Cantharis) |
+| 사독(蛇毒, Venom) |  |
+| 사람의 태반(Human placenta) |  |
+| 사람의 혈액(Human Blood) |  |
+| 사향(麝香, Musk) | Moschus |
+| 섬수(蟾酥, Toad Venom) | Bufonis Venenum, Toad Venom |
+| 오공(蜈蚣, Scolopendrae Corpus) | 왕지네(Scolopendra subspinipes mutilans Linné Koch)의 충체 |
+| 뇌하수체 |  |
+| 벌독 | bee venom |
+| 전립선 |  |
+
+3. 기타 원료
+
+| 원료명 |
+| 로벨린 또는 그 염류(Lobeline or its salts) |
+| 불보카프닌 또는 그 염류(Bulbocapnine or its salts) |
+| 브루신 또는 그 염류(Brucine or its salts) |
+| 사비나유(Sabina oil) |
+| 세파란틴(Cepharanthin) |
+| 아가리틴 또는 그 염류(Agaritine or its salts) |
+| 아레콜린 또는 그 염류(Arecoline or its salts) |
+| 카이닌산(Kainic acid) |
+| 코타르닌 또는 그 염류(Cotarnine or its salts) |
+| 트로파코카인 또는 그 염류(Tropacocaine or its salts) |
+| 방사성물질(Radioactive substance) |
+| 「식품의 기준 및 규격」 제2. 식품일반에 대한 공통기준 및 규격 3. 식품일반의 기준 및 규격 10) 부정물질 기준에서 정한 화학구조가 의약품과 근원적으로 유사한 합성물질 |
